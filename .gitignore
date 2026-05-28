@@ -1,0 +1,37 @@
+# Editor / IDE
+/.vscode/
+.idea/
+*.iml
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Flutter / Dart build artifacts (the Flutter project lives in budget/)
+budget/.dart_tool/
+budget/.flutter-plugins
+budget/.flutter-plugins-dependencies
+budget/build/
+budget/.packages
+budget/.pub-cache/
+budget/.pub/
+**/build/
+**/.dart_tool/
+
+# Android
+budget/android/.gradle/
+budget/android/local.properties
+budget/android/key.properties
+budget/android/app/key.jks
+budget/android/app/*.keystore
+
+# Secrets / credentials (NEVER commit real backend keys)
+budget/lib/env.dart
+budget/.env
+.env
+.env.*
+budget/lib/supabase_config.dart
+
+# Symbolication
+app.*.symbols
+*.log

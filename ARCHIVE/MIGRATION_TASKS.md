@@ -1,0 +1,25 @@
+# Task List: Cashew Supabase Migration
+
+- [x] Analyze existing Drift schema in `budget/lib/database/tables.dart` <!-- id: 0 -->
+- [x] Design Supabase Postgres Schema <!-- id: 1 -->
+    - [x] Map existing Cashew tables to Postgres SQL <!-- id: 2 -->
+    - [x] Map new Splitwise tables (Groups, Members, SharedExpenses, etc.) to Postgres SQL <!-- id: 3 -->
+    - [x] Define RLS policies for multi-user security <!-- id: 4 -->
+- [x] Create Implementation Plan <!-- id: 5 -->
+    - [x] Document the full SQL schema <!-- id: 6 -->
+    - [x] detailed migration strategy (Drift -> Supabase Sync or Replacement) <!-- id: 7 -->
+- [x] Remove Firebase/Google Dependencies <!-- id: 11 -->
+    - [x] Remove unused dependencies from `pubspec.yaml` <!-- id: 4 -->
+- [x] Remove `firebase_options.dart` and `firebaseAuthGlobal.dart` <!-- id: 5 -->
+- [x] Refactor `accountAndBackup.dart` <!-- id: 6 -->
+- [x] Implement local-to-Supabase data migration logic <!-- id: 18 -->
+- [x] Implement Supabase Sync Logic in `supabase_sync_personal.dart` <!-- id: 19 -->
+- [x] Update README.md with Supabase setup instructions <!-- id: 20 -->
+- [x] Remove Reference to Firebase in `tables.dart` comments <!-- id: 10 -->
+- [x] Refactor `uploadAttachment.dart` (Switched to Supabase Storage) <!-- id: 11 -->
+- [x] Disable/Stub `autoTransactionsPageEmail.dart` <!-- id: 12 -->
+- [x] Check for other `firebase` or `googleapis` usages <!-- id: 13 -->
+- [x] Implement Group Balance Logic (Who owes who) <!-- id: 21 -->
+- [x] Refine `supabase_schema.sql` with robust RLS policies <!-- id: 22 -->
+- [x] Verify functionality of all legacy features in Sync <!-- id: 23 -->
+- [x] Deep Clean: Removed `.firebaserc`, `firebase.json`, `google-services.json`, & build gradle plugins <!-- id: 24 -->
