@@ -1,0 +1,69 @@
+# Spendwise — build the Flutter web PWA and deploy it to Vercel.
+#
+# DRAFT (write-ahead): authored before the Vercel project exists. Finalize once
+# connected (docs/SETUP.md). Requires these GitHub repo secrets:
+#   SUPABASE_URL, SUPABASE_ANON_KEY   (anon key is public-by-design; RLS protects data)
+#   VERCEL_TOKEN, VERCEL_ORG_ID, VERCEL_PROJECT_ID
+#
+# Rationale: Vercel's build image has no Flutter, so we build here and deploy the
+# prebuilt static output (budget/build/web). See docs/03_ARCHITECTURE.md.
+
+name: deploy-web
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+# Pin the Flutter version once the green baseline is established (Phase 0).
+env:
+  FLUTTER_VERSION: "stable"
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: budget
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Pub get
+        run: flutter pub get
+
+      - name: Codegen (Drift)
+        run: dart run build_runner build --delete-conflicting-outputs
+
+      - name: Analyze
+        run: flutter analyze || true   # TODO: drop "|| true" once baseline is clean (Phase 0)
+
+      - name: Test
+        run: flutter test || true      # TODO: drop "|| true" once tests exist (Phase 5+)
+
+      - name: Build web (PWA)
+        run: >
+          flutter build web --release
+          --web-renderer canvaskit
+          --no-tree-shake-icons
+          --dart-define=SUPABASE_URL=${{ secrets.SUPABASE_URL }}
+          --dart-define=SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY }}
+
+      - name: Stage Vercel config into build output
+        run: cp ../vercel.json build/web/vercel.json
+
+      - name: Deploy to Vercel (prebuilt static output)
+        uses: amondnet/vercel-action@v25
+        with:
+          vercel-token: ${{ secrets.VERCEL_TOKEN }}
+          vercel-org-id: ${{ secrets.VERCEL_ORG_ID }}
+          vercel-project-id: ${{ secrets.VERCEL_PROJECT_ID }}
+          working-directory: budget/build/web
+          # Production only on pushes to main; PRs get preview URLs automatically.
+          vercel-args: ${{ github.ref == 'refs/heads/main' && '--prod' || '' }}

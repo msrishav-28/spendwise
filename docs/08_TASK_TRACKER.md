@@ -26,18 +26,22 @@ If reality diverges from the plan, fix the doc; never let it lie again.
 ## Phase 1 — Supabase project + Auth + Vercel pipeline
 - [ ] [needs user] Create Supabase project (URL/anon key; service key server-side).
 - [ ] [needs user] Create Vercel project (+ domain); add Google OAuth client (our GCP).
-- [ ] Author `supabase/migrations/00_profiles.sql` (+ RLS + test). *(can start now)*
-- [ ] Add `supabase_flutter` to `pubspec.yaml`.
+- [~] Authored `supabase/migrations/0001_profiles.sql` (profiles + RLS + signup
+      trigger + friend-lookup RPC) — **drafted, untested** (no live project yet).
+- [ ] Add `supabase_flutter` to `pubspec.yaml`. *(needs Flutter for pub get)*
 - [ ] `lib/social/supabaseConfig.dart` + `.example` (env via `--dart-define`).
 - [ ] Supabase Auth (email + Google); create `profiles` row on signup.
 - [ ] Feature-flag social login; personal features usable logged-out.
-- [ ] `vercel.json` (SPA rewrite, headers) + `.github/workflows/deploy-web.yml`. *(can start now)*
+- [~] Drafted `vercel.json` + `.github/workflows/deploy-web.yml` —
+      **finalize when the Vercel project is connected**.
 - [ ] Deploy baseline app to Vercel; verify pipeline; regression green.
 
 ## Phase 2 — Personal data: Supabase = cloud truth (Drift cache)
-- [ ] `supabase/migrations/02_personal.sql`: mirror tables (wallets, categories,
-      transactions, budgets, category_budget_limits, associated_titles,
-      scanner_templates, objectives, delete_log) + `user_id` + owner-only RLS + tests. *(can start now)*
+- [~] Authored `supabase/migrations/0002_personal_mirror.sql`: 9 mirror tables
+      (wallets, categories, transactions, budgets, category_budget_limits,
+      associated_titles, scanner_templates, objectives, delete_logs) + `user_id` +
+      owner-only RLS + sync indexes + `shared_expense_id` bridge column —
+      **drafted, untested**.
 - [ ] `lib/social/repository/personalSync.dart`: push (`getAllNewX` + delete logs →
       upsert) / pull (changed rows → `processSyncLogs`); reuse `syncClient.dart` logic.
 - [ ] First-login migration: push existing local DB up once.
@@ -56,7 +60,8 @@ If reality diverges from the plan, fix the doc; never let it lie again.
 - [ ] Build/deploy as Spendwise (web + mobile); upgrade keeps data; regression green.
 
 ## Phase 4 — Social core (friends & groups)
-- [ ] Migrations + RLS + tests: `profiles` (if not in P1), `friendships`, `groups`, `group_members`.
+- [~] Authored `friendships`, `groups`, `group_members` + group-scoped RLS +
+      `SECURITY DEFINER` helpers in `migrations/0003_social.sql` — **untested**.
 - [ ] Models: Profile, Friend, Group, GroupMember.
 - [ ] `socialRepository.dart` (CRUD + streams); `socialMirror.dart` (Drift) + outbox.
 - [ ] Realtime membership/group updates.
@@ -68,8 +73,10 @@ If reality diverges from the plan, fix the doc; never let it lie again.
 ## Phase 5 — Shared expenses + split engine + bridge
 - [ ] `splitEngine.dart`: equal/exact/percent/shares/adjustment/itemized (int minor units).
 - [ ] Unit + property tests: `Σ owed == total` for all modes/inputs.
-- [ ] Migrations + RLS: `shared_expenses`, `expense_splits`, `expense_payers`.
-- [ ] Sum-to-total trigger + test.
+- [~] Authored `shared_expenses`, `expense_splits`, `expense_payers` + RLS in
+      `migrations/0003_social.sql` — **untested**.
+- [~] Authored sum-to-total constraint trigger (`check_splits_sum`) — **untested**;
+      add automated test before applying.
 - [ ] AddSharedExpensePage (reuse `selectAmount` + `billSplitter` for itemized).
 - [ ] Multi-payer; multi-currency expense (reuse `currencyFunctions`).
 - [ ] Bridge: payer local `Transaction` + nullable `sharedExpenseId` (additive Drift migration).
@@ -108,4 +115,9 @@ If reality diverges from the plan, fix the doc; never let it lie again.
 - `2026-05-28` — Suite created; baseline committed; fabricated docs removed.
 - `2026-05-28` — Plan approved (Flutter web PWA + mobile; Supabase cloud source of
   truth + Drift cache; full Firebase removal; Vercel). Docs realigned. Phase 0
-  doc-alignment in progress; toolchain steps blocked on Flutter install.
+  doc-alignment done; toolchain steps blocked on Flutter install.
+- `2026-05-28` — Added `docs/SETUP.md` provisioning runbook.
+- `2026-05-28` — Write-ahead backend drafts (untested, no live project yet):
+  `supabase/migrations/0001_profiles.sql`, `0002_personal_mirror.sql`,
+  `0003_social.sql` (+ `supabase/README.md`); `vercel.json`;
+  `.github/workflows/deploy-web.yml`. RLS + trigger MUST be tested before any data.
