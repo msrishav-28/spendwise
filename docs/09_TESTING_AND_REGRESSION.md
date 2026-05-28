@@ -54,7 +54,9 @@ Run these manually after every phase; all must still work:
 - [ ] **CSV import/export** round-trips.
 - [ ] **Search / filters** on transactions.
 - [ ] **Recurring / upcoming** transactions fire.
-- [ ] **Google sign-in + Google-Drive sync** (under our project after Phase 1).
+- [ ] **Supabase sign-in + cloud sync** (replaces Google-Drive sync from Phase 2);
+      data round-trips across two devices/browsers on one account.
+- [ ] **Manual export/import** (`exportDB.dart`) still works as local backup.
 - [ ] **Biometric lock** gates entry.
 - [ ] **Language switching** works; no missing-key crashes.
 - [ ] **Premium** screen + entitlement state unchanged.
@@ -73,10 +75,23 @@ Run these manually after every phase; all must still work:
 - **Secrets never committed.** CI/`grep` check for `AIza`, service-role keys,
   `.env` before each commit.
 
+## Web / PWA / Vercel verification (from Phase 1)
+
+- `flutter build web --release --web-renderer canvaskit --no-tree-shake-icons`
+  succeeds; `budget/build/web` deploys to a Vercel preview on every push.
+- App loads on the Vercel URL; SPA deep routes resolve (rewrite to `/index.html`).
+- **PWA:** installable (manifest + service worker); loads **offline** (cached
+  shell + local Drift/IndexedDB data); `sql-wasm.wasm` served with correct headers.
+- Supabase config is injected at build via `--dart-define` (no secrets in the bundle
+  beyond the public anon key).
+- Mobile-only features are absent (not broken) on web — confirm graceful `kIsWeb`
+  degradation, no console errors.
+
 ## CI (to set up in Phase 1)
 
-GitHub Actions: `flutter pub get` → `build_runner` → `analyze` → `test` →
-`build apk --debug` on every push. RLS tests run against an ephemeral Supabase.
+GitHub Actions on every push: `flutter pub get` → `build_runner` → `analyze` →
+`test` → `build apk --debug` → `build web --release` → deploy `build/web` to
+Vercel. RLS tests run against an ephemeral Supabase.
 
 ## Definition of "validated" (what lets you tick a box)
 

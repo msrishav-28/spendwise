@@ -50,13 +50,17 @@ features**, on a **Supabase** backend, reusing Cashew's existing visual design.
 
 ## One-paragraph summary
 
-Spendwise keeps 100% of Cashew (Flutter, local-first **Drift/SQLite**,
-multi-currency wallets, budgets, objectives, categories, transactions, the
-charts dashboard, CSV import/export, home widgets, biometrics, i18n, premium).
-On top of that we add a **social layer** — friends, groups, shared expenses,
-every Splitwise split mode, live balances, settle-up, debt simplification, and
-an activity feed — powered by a **new Supabase project we own** (Postgres +
-Auth + Row-Level-Security + Realtime). The shared-expense balances reuse
-Cashew's **existing credit/debt + loan-objective** model so the social features
-feel native, not bolted on. The app is rebranded from Cashew to **Spendwise**
-(name/identity only — the visual design stays).
+Spendwise keeps 100% of Cashew (Flutter, multi-currency wallets, budgets,
+objectives, categories, transactions, the charts dashboard, CSV import/export,
+home widgets, biometrics, i18n, premium). On top of that we add a **social
+layer** — friends, groups, shared expenses, every Splitwise split mode, live
+balances, settle-up, debt simplification, and an activity feed. Everything runs
+on a **new Supabase project we own** (Postgres + Auth + Row-Level-Security +
+Realtime), which is the **cloud source of truth for personal *and* social
+data**; local **Drift/IndexedDB** stays as the **offline cache** the existing UI
+reads/writes (so ~113K LOC isn't rewritten), replacing the old Google-Drive
+sync. The shared-expense balances reuse Cashew's **existing credit/debt +
+loan-objective** model so the social features feel native, not bolted on. It
+ships as a **Web PWA on Vercel** *and* Android/iOS from **one Flutter
+codebase**, and is rebranded from Cashew to **Spendwise** (name/identity only —
+the visual design stays).

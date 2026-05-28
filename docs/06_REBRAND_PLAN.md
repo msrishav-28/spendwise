@@ -51,13 +51,26 @@
 ### iOS (`budget/ios/`)
 - Bundle id, display name in `Info.plist` / Xcode project (mirror Android).
 
-### Firebase/Google → our own project
-- `lib/firebase_options.dart` and `android/app/google-services.json` currently
-  point to upstream `budget-app-flutter`. Replace with **our** project's config
-  **and** register **our** signing-cert SHA-1 in our GCP project so Google
-  Sign-In works (this is the #1 blocker for cloud features today). If we move
-  social to Supabase, Firebase remains only for the legacy Drive-sync Google
-  credential until that path is retired.
+### Web / PWA (`budget/web/`)
+- `manifest.json` — `name`, `short_name` (`Cashew` → `Spendwise`), keep
+  `theme_color`/`background_color` (design unchanged) unless new brand colors are
+  supplied.
+- `index.html` — `<title>`, `<meta name="apple-mobile-web-app-title">`,
+  `<meta name="description">`.
+- `web/favicon.*` and `web/icons/Icon-*.png` — replace with Spendwise icons (or
+  keep Cashew art if no new icon is supplied; design stays).
+- These are what users see when they install the PWA from Vercel, so they must be
+  done with the Phase 3 rebrand, before any public web launch.
+
+### Backend → Supabase (our own project)
+- Replace the Firebase config/auth entirely with Supabase (see
+  [`04_SUPABASE_BACKEND.md`](04_SUPABASE_BACKEND.md)); register **our** Google
+  OAuth client (our GCP project) for Supabase Google sign-in, including the
+  Android signing-cert SHA-1 so Google login works on device.
+- `lib/firebase_options.dart` and `android/app/google-services.json` (pointing to
+  upstream `budget-app-flutter`) are **deleted** — Supabase + our own Google OAuth
+  client fully replace them. Personal sync moves to Supabase (Phase 2), so there is
+  no remaining need for Firebase or Google-Drive sync (manual export/import kept).
 
 ### Store / web (later, at ship time)
 - New Play Console + App Store listings, new IAP products matching the new IDs,

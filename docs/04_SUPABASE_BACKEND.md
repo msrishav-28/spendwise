@@ -1,8 +1,10 @@
 # 04 — Supabase Backend
 
 > Status: **PLANNED. Nothing here is built yet.** This is the design we will
-> implement. The schema is the *social* layer only — personal finance stays in
-> local Drift (see [`03_ARCHITECTURE.md`](03_ARCHITECTURE.md)).
+> implement. Supabase holds **two** kinds of data: the **social** schema (below)
+> and a **personal mirror** of the local Drift tables (Phase 2) — because Supabase
+> is the cloud source of truth and Drift is the offline cache (see
+> [`03_ARCHITECTURE.md`](03_ARCHITECTURE.md) and the "Personal mirror" section).
 
 ## Project setup
 
@@ -21,7 +23,32 @@
 `auth.users` is Supabase's built-in table. We add a public **`profiles`** row
 per user (1:1) for display name, handle, avatar, default currency.
 
-## Schema (DDL)
+## Personal mirror tables (Phase 2)
+
+A 1:1 mirror of the **synced** Drift entities, so Supabase is the durable
+multi-device store and Drift is the offline cache. One Postgres table per entity:
+`wallets`, `categories`, `transactions`, `budgets`, `category_budget_limits`,
+`associated_titles`, `scanner_templates`, `objectives`, and `delete_log`
+(the exact set the existing sync engine already deltas in
+`lib/struct/syncClient.dart`). Each table:
+- keeps the existing Drift columns (generate the list from `tables.dart`);
+- adds `user_id uuid not null references auth.users(id)` + `updated_at timestamptz`;
+- uses the Drift primary key (a text/UUID `*Pk`) as the PK so client upserts are
+  idempotent;
+- soft-deletes are represented via the mirrored `delete_log` (matching the local
+  model), not hard deletes.
+
+**RLS (owner-only):** every personal table has
+`using (user_id = auth.uid()) with check (user_id = auth.uid())`. A user can only
+ever read/write their own rows — tested. The sync service
+(`personalSync.dart`) push/pulls strictly within `auth.uid()`.
+
+> Money columns: the legacy Drift tables store amounts as `double`; the mirror
+> keeps the same representation for those existing tables to avoid a risky
+> migration (ADR-006). Only **new** social split math uses integer minor units /
+> `numeric(14,2)`.
+
+## Schema (DDL) — social layer
 
 All tables use `uuid` primary keys (client-generatable for offline writes),
 `created_at`/`updated_at timestamptz`, and soft-delete via `deleted_at` where

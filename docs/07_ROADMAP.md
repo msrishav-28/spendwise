@@ -1,113 +1,89 @@
 # 07 — Roadmap
 
-Phased so that **every phase ends with a buildable, non-regressed app**. Each
-phase has an exit criterion gated by the regression checklist
-([`09_TESTING_AND_REGRESSION.md`](09_TESTING_AND_REGRESSION.md)). Granular tasks:
-[`08_TASK_TRACKER.md`](08_TASK_TRACKER.md).
-
-> No estimates are promised as deadlines — they're relative effort only. Nothing
-> below is started.
+Mirrors the approved build plan. Phased so **every phase ends buildable and
+non-regressed** (gated by [`09_TESTING_AND_REGRESSION.md`](09_TESTING_AND_REGRESSION.md)).
+Granular tasks: [`08_TASK_TRACKER.md`](08_TASK_TRACKER.md). Effort is relative, not
+a deadline. Nothing below is built yet.
 
 ---
 
-## Phase 0 — Foundation & safety ✅ (in progress)
-**Goal:** a safe, validated starting line.
-- [x] Full code+docs audit (this suite).
-- [x] `git init` + baseline commit of untouched Cashew.
-- [x] Replace fabricated docs with this grounded suite.
-- [ ] Confirm the toolchain: install Flutter SDK, `flutter pub get`,
-      `flutter analyze`, `flutter build apk --debug` — establish a **green
-      baseline build** before changing code. (Blocker if it doesn't build.)
-- [ ] Record the must-not-break regression checklist from the running app.
+## Phase 0 — Align docs + green baseline
+- [x] Audit; git baseline commit; grounded `docs/` suite.
+- [~] Align docs to the locked decisions (web-PWA/Vercel, Supabase-as-source-of-
+      truth, full Firebase removal) — this update.
+- [ ] Toolchain: install Flutter; `flutter pub get`; `build_runner build`;
+      `flutter analyze` (record baseline); `flutter build web --release` +
+      `flutter build apk --debug` → green builds.
+- [ ] Capture the must-not-break regression checklist.
 
-**Exit:** app builds and runs from baseline; checklist captured.
+**Exit:** web + apk build green; docs aligned; checklist captured.
 
----
+## Phase 1 — Supabase project + Auth + Vercel pipeline
+- Create owned Supabase project + Vercel project (user-provided).
+- Add `supabase_flutter`; `lib/social/supabaseConfig.dart` (env via `--dart-define`).
+- Supabase Auth (email + Google); `profiles` table + RLS.
+- Auth UI behind a feature flag; personal features usable logged-out.
+- **Vercel CD:** GitHub Action builds Flutter web → deploys `budget/build/web`;
+  `vercel.json` SPA rewrite. Deploy the baseline app first to prove the pipeline.
 
-## Phase 1 — Own the backend & identity
-**Goal:** the app no longer depends on the upstream author's infrastructure.
-- Create our **Supabase** project (Auth + empty schema) and our **GCP/Firebase**
-  project for Google Sign-In (needed by legacy Drive sync until retired).
-- Add `supabase_flutter` dependency + `lib/social/supabaseConfig.dart`
-  (env-injected, no hardcoded secrets).
-- Register our app's signing-cert SHA-1 so Google Sign-In actually works.
-- Implement Supabase Auth (email + Google) behind a feature flag; personal
-  features remain usable without login.
+**Exit:** baseline app live on Vercel; account creation works against our Supabase;
+existing features pass the checklist.
 
-**Exit:** a user can create a Spendwise account and log in against our Supabase;
-all existing Cashew features still pass the checklist; no upstream-project
-dependency for new auth.
+## Phase 2 — Personal data: Supabase = cloud truth (Drift cache)
+- Postgres personal mirror tables (per Drift entity) + owner-only RLS + tests.
+- `personalSync.dart`: repurpose the delta-sync engine (push `getAllNewX` + delete
+  logs; pull → `processSyncLogs`) against Supabase.
+- First-login migration (push existing local DB up once).
+- Retire Google-Drive auto-sync (keep manual export/import).
+- Begin Firebase teardown (route Firestore shared-budgets to the new system; then
+  remove `firebase_*` + `recaptcha_enterprise_flutter`).
 
----
+**Exit:** edit on device A appears on device B/web; offline edits reconcile; no
+Drive/Firebase dependency for personal sync; checklist green.
 
-## Phase 2 — Rebrand to Spendwise
-**Goal:** ship-able identity. Follow [`06_REBRAND_PLAN.md`](06_REBRAND_PLAN.md).
-- App id, label, bundle id, deep-link host, MaterialApp title/keys.
-- Reclassify the 46 brand strings (display vs stored-key) and change safely.
-- New IAP product IDs (wire to new store listings later).
-- Replace upstream README.
+## Phase 3 — Rebrand Cashew → Spendwise
+- Web/PWA assets (`web/manifest.json`, `index.html`, icons), MaterialApp
+  title/keys, app id `com.spendwise.app`, label, deep-link host, IAP product IDs.
+- Classify the 46 brand strings (display vs stored-key); change copy, shim keys.
 
-**Exit:** app builds/installs as **Spendwise** under `com.spendwise.app`; login &
-existing features work; no data loss for a user upgrading (stored keys preserved).
+**Exit:** builds/deploys as Spendwise on web + mobile; upgrade preserves data.
 
----
+## Phase 4 — Social core (friends & groups)
+- Migrations + RLS + tests: `friendships`, `groups`, `group_members`.
+- Models + `SocialRepository` + Drift mirror + outbox + Realtime.
+- UI shells (Cashew design): Friends, GroupsList, GroupDetails; invite via deep link.
 
-## Phase 3 — Social core (friends & groups)
-**Goal:** the relationship graph.
-- Supabase schema migrations: `profiles`, `friendships`, `groups`,
-  `group_members` + RLS + RLS tests.
-- Dart models + `SocialRepository` + Drift mirror tables + offline outbox.
-- UI: FriendsPage, GroupsListPage, GroupDetailsPage (shells), invites via deep
-  link, Realtime membership updates.
+**Exit:** two devices friend + create/join a group (RLS-enforced); offline read works.
 
-**Exit:** two real devices can friend each other and create/join a shared group,
-enforced by RLS; offline view works.
+## Phase 5 — Shared expenses + split engine + ledger bridge
+- `splitEngine.dart` (all 6 modes, integer minor units) + property tests.
+- Migrations + RLS: `shared_expenses`, `expense_splits`, `expense_payers` +
+  sum-to-total trigger.
+- AddSharedExpensePage (reuse `selectAmount` + `billSplitter`).
+- Bridge: payer local `Transaction` + nullable `sharedExpenseId`; net via credit/debt.
 
----
+**Exit:** any split mode; reciprocal balances correct cross-device; personal ledger
+reflects; edit/delete reconciles.
 
-## Phase 4 — Shared expenses & split engine
-**Goal:** the heart of Splitwise.
-- `splitEngine.dart` (all 6 modes) + property tests (`Σ owed == total`).
-- Supabase `shared_expenses`, `expense_splits`, `expense_payers` + balance
-  invariant trigger + RLS.
-- AddSharedExpensePage reusing `selectAmount`/`billSplitter`.
-- **Personal-ledger bridge:** payer's local `Transaction` + `sharedExpenseId`
-  link; balances surfaced via credit/debt.
+## Phase 6 — Balances, settle-up, simplify, activity, extras
+- `group_balances` view/RPC + `balanceCalculator.dart`; per-currency.
+- SettleUpPage; `simplify_group_debts` RPC; activity feed + comments; receipts
+  (Supabase Storage); notifications; recurring shared expenses; CSV export.
 
-**Exit:** add an expense in any split mode; reciprocal balances correct on both
-devices; payer's personal ledger/budgets reflect it; edit/delete reconciles.
+**Exit:** full lifecycle across devices, multi-currency, reflected in personal ledgers.
 
----
+## Phase 7 — Hardening & ship
+- RLS coverage tests (no cross-user leakage) — release-blocking.
+- Secret hygiene; premium server-validation decision; fix transparent release
+  `ErrorWidget`; remove stray `print()`s; perf + a11y on new pages.
+- Web: production Vercel domain + PWA polish + deep-link verification files.
+- Mobile: release signing + store listings + IAP + privacy policy.
 
-## Phase 5 — Balances, settle-up, simplify, activity
-**Goal:** close the loop.
-- `group_balances` view/RPC + `balanceCalculator.dart`.
-- SettleUpPage (full/partial) → `settlements`.
-- `simplify_group_debts` RPC + client mirror.
-- Activity feed + comments; notifications via `notify_activity` + local notifs.
-- Receipts via Supabase Storage.
-
-**Exit:** full balance lifecycle works end-to-end across devices, multi-currency,
-with activity log and settle-up reflected in personal ledgers.
-
----
-
-## Phase 6 — Hardening & ship
-**Goal:** production quality.
-- Security pass (RLS coverage tests, secret hygiene, premium server validation
-  decision), performance pass, remove stray `print()`s / fix the transparent
-  release `ErrorWidget`, accessibility/empty/loading/error states on new pages.
-- Store listings, privacy policy, deep-link verification files, release signing.
-- Beta with real users.
-
-**Exit:** signed release builds; passes full regression + new-feature E2E; store-ready.
+**Exit:** signed mobile releases + production web PWA; full regression + E2E pass.
 
 ---
 
 ## Later / optional (post-launch)
-- Migrate **personal** sync from Google Drive → Supabase (then retire Firebase
-  entirely and delete `firebaseAuthGlobal.dart`/`shareBudget.dart` — *only after*
-  this, not before).
-- Real payment-rail settle-up (UPI/PayPal).
+- Web push / Stripe-based web monetization (since native push/IAP are mobile-only).
 - Receipt OCR, advanced reports, recurring-shared automation polish.
-- Refactor god-files (`tables.dart`, `addTransactionPage.dart`) opportunistically.
+- Opportunistic refactor of god-files (`tables.dart`, `addTransactionPage.dart`).

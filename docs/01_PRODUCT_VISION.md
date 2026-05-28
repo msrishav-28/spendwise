@@ -72,10 +72,11 @@ the central design constraint.
 
 ## Principles
 
-1. **Local-first stays local-first.** Personal data continues to work fully
-   offline in Drift/SQLite. Supabase powers the *social* layer and (later,
-   optionally) cross-device personal sync. The app must never become unusable
-   without a network.
+1. **Offline-capable, cloud-backed.** Supabase is the cloud source of truth for
+   personal *and* social data; local Drift/IndexedDB is the offline cache the UI
+   reads/writes, so the app stays fully usable without a network and syncs when
+   online. Delivered as a **Web PWA on Vercel** *and* Android/iOS from one Flutter
+   codebase. The app must never become unusable offline.
 2. **Seamless, not bolted-on.** New screens use the existing `pageFramework`,
    `popupFramework`, color system, and settings containers. A user should not be
    able to tell which features are "new".

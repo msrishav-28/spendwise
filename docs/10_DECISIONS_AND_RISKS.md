@@ -10,19 +10,25 @@ silently reverse one — supersede it with a new entry.
 personal finance. We extend it rather than rebuild. Risk: large/god-files; we
 mitigate by adding features in a separate `lib/social/` subtree.
 
-### ADR-002 — Supabase for the social layer; Drift stays for personal
-**Status:** accepted (user directive: "Supabase, greenfield"). Personal finance
-remains local-first in Drift (offline-first, zero-regression). Supabase
-(Postgres + Auth + RLS + Realtime) is the authoritative store for friends,
-groups, shared expenses, settlements. Rationale: SQL-native social/relational
-data, real multi-user RLS, owned infra. Consequence: two stores; we define a
-strict bridge (ADR-005) to avoid double-bookkeeping.
+### ADR-002 — Supabase is the cloud source of truth for personal AND social data; Drift is the local cache
+**Status:** accepted (user directive). *Supersedes the earlier "Drift stays for
+personal, Supabase social-only" stance.* Supabase Postgres (Auth + RLS + Realtime)
+is the authoritative multi-device store for **both** personal finance and social
+data. Local Drift/IndexedDB is an **offline cache** the UI reads/writes unchanged
+(no rewrite of ~113K LOC). Rationale: web is per-browser IndexedDB → multi-device
+needs a cloud store; SQL-native; owned infra; one model for personal + social.
+Consequence: a sync layer (ADR-009) + a strict source-of-truth bridge (ADR-005).
 
-### ADR-003 — Keep Google-Drive personal sync initially; don't delete Firebase yet
-**Status:** accepted. The fabricated `LEGACY_DELETION_PLAN.md` told us to delete
-`shareBudget.dart`, `firebaseAuthGlobal.dart`, `getDriveFiles`, `chooseBackup` as
-"dead". They are **live** and power working backup/sync. We retain them until a
-later phase optionally migrates personal sync to Supabase. **Do not delete.**
+### ADR-003 — Replace Google-Drive sync with Supabase; remove Firebase entirely
+**Status:** accepted (user directive). *Supersedes the earlier "keep Drive sync,
+don't delete Firebase yet."* Personal sync moves to Supabase (ADR-009); Google-
+Drive **auto-sync** is retired after parity (manual export/import kept). The
+Firestore "shared budgets" feature is superseded by the new social layer; its code
+paths are routed to the new system, then `firebase_core/auth/firestore` +
+`recaptcha_enterprise_flutter` are deleted once unused. Note: `shareBudget.dart` /
+`firebaseAuthGlobal.dart` are still **live today** — remove them only *after* their
+replacements work, never preemptively (the fabricated deletion plan was wrong to
+call them dead).
 
 ### ADR-004 — Rebrand to "Spendwise"; visual design unchanged
 **Status:** accepted (user directive). Name/identity only. Internal Dart package
@@ -47,8 +53,29 @@ RLS protects rows). Service-role key is server-only. No secrets in git.
 
 ### ADR-008 — (Open) Premium entitlement validation
 **Status:** open. Today premium is a client-side pref (bypassable). Decide in
-Phase 6 whether to validate receipts server-side (Supabase Edge fn) or accept the
+Phase 7 whether to validate receipts server-side (Supabase Edge fn) or accept the
 low-stakes status quo. Logged so it isn't forgotten.
+
+### ADR-009 — Reuse the existing delta-sync engine for Supabase sync
+**Status:** accepted. The Google-Drive sync already does delta sync via
+`dateTimeModified` columns + a `DeleteLog` table + `getAllNewX(lastSynced)` +
+`processSyncLogs()` (`lib/struct/syncClient.dart`). We keep that logic and swap
+only the **transport** (Drive files → Supabase upsert/select). Far smaller and
+lower-risk than writing sync from scratch; the apply path is already battle-tested.
+
+### ADR-010 — Single Flutter codebase; Web PWA on Vercel + mobile (no rewrite)
+**Status:** accepted (user directive). Cashew already ships a Flutter Web PWA
+target (`budget/web/`). We host the static `flutter build web` output on Vercel
+(`vercel.json` SPA rewrite; GitHub Action builds, since Vercel's image lacks
+Flutter) and keep building Android/iOS from the same code. Rejected: a Next.js/
+React rewrite — it discards ~113K LOC and a working PWA for no offsetting benefit
+(this is an authed app; SEO is irrelevant).
+
+### ADR-011 — Web feature parity is a subset; gate with `kIsWeb`
+**Status:** accepted. Mobile-only capabilities (notification-listener auto-import,
+home widgets, native biometrics, native IAP, push) are unavailable on web and stay
+`kIsWeb`-gated (already the case). Web monetization/push, if needed, use web-native
+alternatives (Stripe / web push) — backlog, not first release.
 
 ---
 
