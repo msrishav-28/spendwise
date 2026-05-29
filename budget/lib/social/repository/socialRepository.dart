@@ -36,6 +36,14 @@ class SocialRepository {
     return null;
   }
 
+  /// Fetch profiles by id (only those RLS lets you see — friends/co-members).
+  /// Used to resolve display names across the social screens.
+  Future<List<Profile>> getProfiles(List<String> ids) async {
+    if (ids.isEmpty) return [];
+    final rows = await _db.from('profiles').select().inFilter('id', ids);
+    return rows.map(Profile.fromJson).toList();
+  }
+
   Future<List<Friendship>> listFriendships() async {
     final rows = await _db.from('friendships').select();
     return rows.map(Friendship.fromJson).toList();

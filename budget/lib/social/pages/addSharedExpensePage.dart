@@ -95,6 +95,7 @@ class _AddSharedExpensePageState extends State<AddSharedExpensePage> {
     return PageFramework(
       title: "Add expense",
       backButton: true,
+      horizontalPaddingConstrained: true,
       slivers: [
         SliverToBoxAdapter(
           child: Padding(

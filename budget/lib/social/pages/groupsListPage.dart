@@ -81,6 +81,7 @@ class _GroupsListPageState extends State<GroupsListPage> {
     return PageFramework(
       title: "Groups",
       backButton: widget.backButton,
+      horizontalPaddingConstrained: true,
       actions: [
         if (isSupabaseConfigured && authService.isSignedIn) ...[
           IconButton(

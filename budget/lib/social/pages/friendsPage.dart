@@ -45,6 +45,7 @@ class _FriendsPageState extends State<FriendsPage> {
     return PageFramework(
       title: "Friends",
       backButton: true,
+      horizontalPaddingConstrained: true,
       actions: [
         IconButton(
           tooltip: "Add friend",

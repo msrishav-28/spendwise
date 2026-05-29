@@ -11,11 +11,14 @@ import 'package:budget/social/widgets/socialScaffold.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/widgets/button.dart';
 import 'package:budget/widgets/framework/pageFramework.dart';
+import 'package:budget/widgets/framework/popupFramework.dart';
+import 'package:budget/widgets/openBottomSheet.dart';
+import 'package:budget/widgets/textInput.dart';
 import 'package:budget/widgets/textWidgets.dart';
 import 'package:flutter/material.dart';
 
-/// A group's detail screen: members, computed balances, and the expense list,
-/// with an Add-Expense action. Settle-up + per-mode splits build on this.
+/// Group detail: members, computed balances, expense list, Add-Expense, and
+/// Settle-up. Per-mode splits + the personal-ledger bridge build on this.
 class GroupDetailsPage extends StatefulWidget {
   const GroupDetailsPage({required this.group, super.key});
   final SpendGroup group;
@@ -30,6 +33,7 @@ class _GroupDetailsPageState extends State<GroupDetailsPage> {
   List<GroupMember> _members = [];
   List<SharedExpense> _expenses = [];
   Map<String, double> _net = {};
+  Map<String, String> _names = {};
 
   @override
   void initState() {
@@ -40,8 +44,10 @@ class _GroupDetailsPageState extends State<GroupDetailsPage> {
   bool get _outlined => appStateSettings["outlinedIcons"] == true;
   String? get _me => authService.currentUserId;
 
-  String _name(String id) =>
-      id == _me ? "You" : id.substring(0, id.length < 8 ? id.length : 8);
+  String _name(String id) {
+    if (id == _me) return "You";
+    return _names[id] ?? id.substring(0, id.length < 8 ? id.length : 8);
+  }
 
   Future<void> _load() async {
     setState(() {
@@ -50,12 +56,15 @@ class _GroupDetailsPageState extends State<GroupDetailsPage> {
     });
     try {
       final members = await socialRepository.listMembers(widget.group.id);
+      final ids = members.map((m) => m.userId).toList();
+      final profiles = await socialRepository.getProfiles(ids);
       final expenses =
           await expenseRepository.listGroupExpenses(widget.group.id);
       final net = await _computeBalances(expenses);
       if (!mounted) return;
       setState(() {
         _members = members;
+        _names = {for (final p in profiles) p.id: p.displayName};
         _expenses = expenses;
         _net = net;
         _loading = false;
@@ -69,8 +78,6 @@ class _GroupDetailsPageState extends State<GroupDetailsPage> {
     }
   }
 
-  /// v1 balances: single currency (group default), single payer per expense,
-  /// includes settlements. All math in integer minor units via balanceCalculator.
   Future<Map<String, double>> _computeBalances(
       List<SharedExpense> expenses) async {
     final paid = <String, int>{};
@@ -88,11 +95,7 @@ class _GroupDetailsPageState extends State<GroupDetailsPage> {
       received[st.toUser] = (received[st.toUser] ?? 0) + moneyToMinor(st.amount);
     }
     final net = computeNetBalances(
-      paid: paid,
-      owed: owed,
-      settlementsSent: sent,
-      settlementsReceived: received,
-    );
+        paid: paid, owed: owed, settlementsSent: sent, settlementsReceived: received);
     return net.map((k, v) => MapEntry(k, minorToMoney(v)));
   }
 
@@ -104,13 +107,41 @@ class _GroupDetailsPageState extends State<GroupDetailsPage> {
     if (added == true) _load();
   }
 
+  Future<void> _settleUp() async {
+    final others = _members
+        .where((m) => m.isActive && m.userId != _me)
+        .map((m) => m.userId)
+        .toList();
+    if (others.isEmpty) return;
+    final done = await openBottomSheet(
+      context,
+      PopupFramework(
+        title: "Settle up",
+        child: _SettleUpForm(
+          group: widget.group,
+          payeeIds: others,
+          nameFor: _name,
+        ),
+      ),
+    );
+    if (done == true) _load();
+  }
+
   @override
   Widget build(BuildContext context) {
     final cur = widget.group.defaultCurrency;
     return PageFramework(
       title: widget.group.name,
       backButton: true,
+      horizontalPaddingConstrained: true,
       actions: [
+        IconButton(
+          tooltip: "Settle up",
+          onPressed: _loading ? null : _settleUp,
+          icon: Icon(_outlined
+              ? Icons.handshake_outlined
+              : Icons.handshake_rounded),
+        ),
         IconButton(
           tooltip: "Add expense",
           onPressed: _loading ? null : _addExpense,
@@ -204,6 +235,117 @@ class _GroupDetailsPageState extends State<GroupDetailsPage> {
           const SizedBox(height: 40),
         ],
       ),
+    );
+  }
+}
+
+/// Record a settle-up payment: the current user pays a chosen member.
+class _SettleUpForm extends StatefulWidget {
+  const _SettleUpForm({
+    required this.group,
+    required this.payeeIds,
+    required this.nameFor,
+  });
+  final SpendGroup group;
+  final List<String> payeeIds;
+  final String Function(String) nameFor;
+
+  @override
+  State<_SettleUpForm> createState() => _SettleUpFormState();
+}
+
+class _SettleUpFormState extends State<_SettleUpForm> {
+  late String _payee = widget.payeeIds.first;
+  final _amount = TextEditingController();
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _amount.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (_busy) return;
+    final amount = double.tryParse(_amount.text.trim());
+    if (amount == null || amount <= 0) {
+      setState(() => _error = "Enter a valid amount.");
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await expenseRepository.settleUp(
+        groupId: widget.group.id,
+        fromUser: authService.currentUserId!,
+        toUser: _payee,
+        amount: amount,
+        currency: widget.group.defaultCurrency,
+      );
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _error = e.toString();
+          _busy = false;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 18),
+          child: Row(
+            children: [
+              const TextFont(text: "You pay", fontSize: 15),
+              const SizedBox(width: 12),
+              Expanded(
+                child: DropdownButton<String>(
+                  isExpanded: true,
+                  value: _payee,
+                  items: [
+                    for (final id in widget.payeeIds)
+                      DropdownMenuItem(
+                          value: id, child: Text(widget.nameFor(id))),
+                  ],
+                  onChanged: (v) => setState(() => _payee = v ?? _payee),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        TextInput(
+          labelText: "Amount (${widget.group.defaultCurrency})",
+          controller: _amount,
+          numbersOnly: true,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        ),
+        if (_error != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 12, 18, 0),
+            child: TextFont(
+              text: _error!,
+              fontSize: 14,
+              maxLines: 3,
+              textColor: Theme.of(context).colorScheme.error,
+            ),
+          ),
+        const SizedBox(height: 16),
+        Button(
+          label: _busy ? "Saving…" : "Record payment",
+          expandedLayout: true,
+          onTap: () => _save(),
+        ),
+      ],
     );
   }
 }
