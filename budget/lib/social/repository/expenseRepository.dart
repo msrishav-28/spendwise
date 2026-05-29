@@ -4,6 +4,7 @@ import 'package:budget/social/models/settlement.dart';
 import 'package:budget/social/repository/authService.dart';
 import 'package:budget/social/supabaseConfig.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:uuid/uuid.dart';
 
 /// CRUD for shared expenses, splits, payers, settlements, comments and the
 /// activity feed (Phase 5/6). Split *amounts* are computed by the caller using
@@ -59,23 +60,27 @@ class ExpenseRepository {
     List<ExpensePayer> payers = const [],
   }) async {
     final me = _requireUid();
-    final inserted = await _db
-        .from('shared_expenses')
-        .insert({...expense.toJson(), 'created_by': me})
-        .select()
-        .single();
-    final saved = SharedExpense.fromJson(inserted);
+    // Generate the id client-side and insert with return=minimal (no RETURNING).
+    // The shared_expenses SELECT policy (can_see_expense) re-queries the table
+    // and, as a STABLE function, can't see the in-flight row during an
+    // INSERT...RETURNING — which raises 42501. Setting the id ourselves avoids
+    // needing the row back and is also offline/idempotency-friendly.
+    // (Verified end-to-end against the live project, 2026-05-29.)
+    final id = const Uuid().v4();
+    final row = {...expense.toJson(), 'id': id, 'created_by': me};
+    await _db.from('shared_expenses').insert(row);
+    final saved = SharedExpense.fromJson(row);
 
-    // Stamp the real expense id onto children, then batch-insert (single txn).
+    // Stamp the real expense id onto children, then batch-insert (single txn so
+    // the deferred sum-to-total trigger validates the whole set).
     final splitRows = [
-      for (final s in splits)
-        {...s.toJson(), 'expense_id': saved.id},
+      for (final s in splits) {...s.toJson(), 'expense_id': id},
     ];
     await _db.from('expense_splits').insert(splitRows);
 
     if (payers.isNotEmpty) {
       final payerRows = [
-        for (final p in payers) {...p.toJson(), 'expense_id': saved.id},
+        for (final p in payers) {...p.toJson(), 'expense_id': id},
       ];
       await _db.from('expense_payers').insert(payerRows);
     }
