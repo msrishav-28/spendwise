@@ -48,9 +48,10 @@ jobs:
         run: flutter test || true      # TODO: drop "|| true" once tests exist (Phase 5+)
 
       - name: Build web (PWA)
+        # Note: --web-renderer was removed in newer Flutter (3.38+); renderer is
+        # now auto-selected at runtime. Do not re-add it.
         run: >
           flutter build web --release
-          --web-renderer canvaskit
           --no-tree-shake-icons
           --dart-define=SUPABASE_URL=${{ secrets.SUPABASE_URL }}
           --dart-define=SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY }}

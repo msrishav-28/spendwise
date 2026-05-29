@@ -22,8 +22,14 @@ If reality diverges from the plan, fix the doc; never let it lie again.
 - [x] `flutter pub get` resolves (after bumping `intl ^0.18.1 -> ^0.20.2` for Flutter 3.38.9).
 - [x] `flutter analyze` baseline recorded: **0 errors, 140 warnings, 5651 infos**
       (all pre-existing Cashew lint noise; intl bump introduced no errors).
-- [ ] `dart run build_runner build --delete-conflicting-outputs` (Drift codegen).
-- [ ] `flutter build web --release` + `flutter build apk --debug` → green.
+- [!] `dart run build_runner build` BLOCKED: drift_dev/build_runner pins
+      (`^2.14.0`/`^2.4.7`) are too old for Flutter 3.38.9 — the build script expects
+      `frontend_server.dart.snapshot`, but the SDK now ships
+      `frontend_server_aot.dart.snapshot`. Not needed yet (generated `*.g.dart` is
+      committed); must upgrade drift/drift_dev/build_runner before regenerating
+      Drift code (Phase 5). See risk R15.
+- [~] `flutter build web --release` running (closes the green-baseline gate).
+      `flutter build apk --debug` deferred (web-first).
 - [ ] Capture must-not-break checklist into `09_TESTING_AND_REGRESSION.md`.
 
 ## Phase 1 — Supabase project + Auth + Vercel pipeline
@@ -74,8 +80,10 @@ If reality diverges from the plan, fix the doc; never let it lie again.
 - [ ] E2E: two devices friend + create/join group; RLS verified; offline read works.
 
 ## Phase 5 — Shared expenses + split engine + bridge
-- [ ] `splitEngine.dart`: equal/exact/percent/shares/adjustment/itemized (int minor units).
-- [ ] Unit + property tests: `Σ owed == total` for all modes/inputs.
+- [x] `splitEngine.dart`: equal/exact/percent/shares/adjustment/itemized (int minor
+      units, largest-remainder allocation). `lib/social/repository/splitEngine.dart`.
+- [x] Unit + property tests: `Σ owed == total` for all modes/inputs — 16 tests pass
+      incl. 2000-iteration property test (`test/social/split_engine_test.dart`).
 - [~] Authored `shared_expenses`, `expense_splits`, `expense_payers` + RLS in
       `migrations/0003_social.sql` — **untested**.
 - [~] Authored sum-to-total constraint trigger (`check_splits_sum`) — **untested**;

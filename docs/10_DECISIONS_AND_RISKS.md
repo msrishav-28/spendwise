@@ -105,3 +105,4 @@ later as a pure enhancement. Removes the GCP/OAuth/SHA-1 dependency from Phase 1
 | R12 | God-files cause merge pain / regressions | Med | Med | New code in `lib/social/`; additive-only edits to existing files |
 | R13 | Scope creep ("super app" balloons) | High | Med | Parity matrix + roadmap are the contract; backlog extras explicitly |
 | R14 | No real users to test multi-user flows | Med | Med | Use two devices/emulators + seeded test accounts in CI |
+| R15 | Build-tooling version skew (Flutter 3.38.9 vs pinned drift_dev/build_runner ^2.x): `build_runner` can't precompile (expects removed `frontend_server.dart.snapshot`); `--web-renderer` flag removed | High | Med | Web build works w/ committed `*.g.dart`; deploy workflow flag fixed. **Before regenerating Drift code (Phase 5)**, upgrade `drift`/`drift_dev`/`build_runner` to versions compatible with the SDK and re-verify codegen |
