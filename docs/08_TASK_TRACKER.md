@@ -17,10 +17,13 @@ If reality diverges from the plan, fix the doc; never let it lie again.
 - [x] Author grounded `docs/` suite; delete fabricated docs.
 - [x] Lock direction: Flutter web PWA + mobile; Supabase = cloud source of truth.
 - [~] Align docs (03/07/08/10 + touch-ups) to the locked decisions.
-- [ ] [needs Flutter] Install SDK; `cd budget && flutter pub get`.
-- [ ] [needs Flutter] `dart run build_runner build --delete-conflicting-outputs`.
-- [ ] [needs Flutter] `flutter analyze` — record baseline issue count.
-- [ ] [needs Flutter] `flutter build web --release` + `flutter build apk --debug` → green.
+- [x] Flutter located (3.38.9, Dart 3.10.8) at
+      `C:\Users\user\develop\flutter_windows_3.38.9-stable\flutter\bin` — just needs PATH.
+- [x] `flutter pub get` resolves (after bumping `intl ^0.18.1 -> ^0.20.2` for Flutter 3.38.9).
+- [x] `flutter analyze` baseline recorded: **0 errors, 140 warnings, 5651 infos**
+      (all pre-existing Cashew lint noise; intl bump introduced no errors).
+- [ ] `dart run build_runner build --delete-conflicting-outputs` (Drift codegen).
+- [ ] `flutter build web --release` + `flutter build apk --debug` → green.
 - [ ] Capture must-not-break checklist into `09_TESTING_AND_REGRESSION.md`.
 
 ## Phase 1 — Supabase project + Auth + Vercel pipeline
@@ -121,3 +124,7 @@ If reality diverges from the plan, fix the doc; never let it lie again.
   `supabase/migrations/0001_profiles.sql`, `0002_personal_mirror.sql`,
   `0003_social.sql` (+ `supabase/README.md`); `vercel.json`;
   `.github/workflows/deploy-web.yml`. RLS + trigger MUST be tested before any data.
+- `2026-05-28` — Auth simplified to email/password first (Google deferred, ADR-012).
+  Flutter confirmed working (3.38.9); `intl` bumped to ^0.20.2; `pub get` + `analyze`
+  pass (0 errors). Added `docs/GETTING_STARTED.md` walkthrough; removed the stale
+  upstream Firebase Hosting CI workflow.

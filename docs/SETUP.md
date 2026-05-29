@@ -12,20 +12,16 @@ them up.
 
 ---
 
-## 1. Flutter toolchain (needed before any build; NOT needed for backend SQL)
+## 1. Flutter toolchain — ALREADY INSTALLED, just not on PATH
 
-You said Flutter is installed somewhere but not working. To get a green baseline:
-- Install/repair Flutter (stable channel) and add it to PATH.
-- Verify: `flutter --version` and `flutter doctor` (resolve the red items for the
-  targets you care about — web is enough to start: `flutter config --enable-web`).
-- Sanity: from `budget/` → `flutter pub get`.
+Detected on your machine: **Flutter 3.38.9 stable, Dart 3.10.8** at
+`C:\Users\user\develop\flutter_windows_3.38.9-stable\flutter\bin`. The SDK is
+healthy and the Dart version satisfies the project. The only fix is to put it on
+PATH. See the click-by-click steps in
+[`GETTING_STARTED.md`](GETTING_STARTED.md#part-c).
 
-**→ give me:** confirmation `flutter doctor` is green for **web** (and Android if
-you want APKs), and the Flutter/Dart versions. (You can defer Android/iOS.)
-
-> Why it can wait a little: Steps 2–4 (Supabase project + schema, Vercel, Google
-> OAuth) don't need Flutter. I can author the Supabase migrations and deploy config
-> in parallel. Flutter is required the moment we compile/run/deploy the app.
+**→ give me:** nothing required — I can drive Flutter via its full path. (Adding
+it to PATH just makes your own terminal usage easier.)
 
 ## 2. Supabase project (the new backend)
 
@@ -55,19 +51,12 @@ Keep the service-role key yourself; store it as a CI/Edge secret only.
 are set (you set the secret values in GitHub; I don't need to see them). Domain if
 you have one.
 
-## 4. Google OAuth client (for Supabase Google sign-in)
+## 4. Google OAuth — DEFERRED (not needed now)
 
-- In **your own** Google Cloud project (not the upstream Cashew one): APIs &
-  Services → Credentials → create an **OAuth client**.
-  - Web client → add the Supabase auth callback URL
-    (`https://<project-ref>.supabase.co/auth/v1/callback`) and your web origins.
-  - Android client → package `com.spendwise.app` + your **signing-cert SHA-1**
-    (debug SHA-1 to start; release SHA-1 before store launch). This is the piece
-    that was broken in the fork (OAuth was bound to upstream's cert).
-- Paste the Web client ID/secret into Supabase → Auth → Providers → Google.
-
-**→ give me:** confirmation Google provider is enabled in Supabase, and the
-Android SHA-1(s) you registered.
+We launch with **Supabase email/password** auth, which needs no external setup
+(ADR-012). Google sign-in is a later, optional enhancement — when we add it, it
+will need a Google Cloud OAuth client (web + Android SHA-1) wired into Supabase →
+Auth → Providers → Google. **Skip this for now.**
 
 ---
 
@@ -75,11 +64,11 @@ Android SHA-1(s) you registered.
 
 | You provide | I do |
 |---|---|
-| (nothing — can start now) | Author `budget/supabase/migrations/*.sql` (profiles, social schema + RLS + trigger, personal mirror), `vercel.json`, GitHub deploy workflow |
-| Supabase URL + anon key | Wire `supabase_flutter` + `lib/social/supabaseConfig.dart`; apply migrations; build auth |
-| Flutter green | Run `pub get` / `build_runner` / `analyze` / `build web` / `build apk` → green baseline; capture regression checklist |
-| Vercel project + secrets | Finish CI; first baseline deploy to a Vercel preview |
-| Google OAuth + SHA-1 | Enable Google sign-in end-to-end on web + Android |
+| (done) | Authored `budget/supabase/migrations/*.sql` (profiles, personal mirror, social schema + RLS + trigger), `vercel.json`, GitHub deploy workflow |
+| (done) | Confirmed Flutter 3.38.9 works; `flutter pub get` resolves; `flutter analyze` → 0 errors |
+| Supabase URL + anon key | Wire `supabase_flutter` + `lib/social/supabaseConfig.dart`; apply migrations; build email/password auth |
+| GitHub repo + Vercel project + secrets | Finish CI; first baseline web PWA deploy to Vercel |
+| (later) Google OAuth | Add Google sign-in as an enhancement |
 
 Then we execute the phases in [`07_ROADMAP.md`](07_ROADMAP.md), ticking
 [`08_TASK_TRACKER.md`](08_TASK_TRACKER.md) as we go.

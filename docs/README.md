@@ -47,7 +47,8 @@ features**, on a **Supabase** backend, reusing Cashew's existing visual design.
 | 09 | [`09_TESTING_AND_REGRESSION.md`](09_TESTING_AND_REGRESSION.md) | Validation strategy + must-not-break checklist |
 | 10 | [`10_DECISIONS_AND_RISKS.md`](10_DECISIONS_AND_RISKS.md) | Decision log (ADRs) + risk register |
 | 11 | [`11_CONVENTIONS.md`](11_CONVENTIONS.md) | Coding conventions to stay seamless with Cashew |
-| — | [`SETUP.md`](SETUP.md) | Provisioning runbook: Flutter, Supabase, Vercel, Google OAuth — what to set up & hand back |
+| — | [`SETUP.md`](SETUP.md) | Provisioning runbook (concise checklist) |
+| — | [`GETTING_STARTED.md`](GETTING_STARTED.md) | **Start here to set up** — click-by-click: Supabase, GitHub, Flutter, Vercel |
 
 ## One-paragraph summary
 

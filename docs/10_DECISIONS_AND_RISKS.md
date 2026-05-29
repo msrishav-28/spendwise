@@ -77,6 +77,14 @@ home widgets, native biometrics, native IAP, push) are unavailable on web and st
 `kIsWeb`-gated (already the case). Web monetization/push, if needed, use web-native
 alternatives (Stripe / web push) — backlog, not first release.
 
+### ADR-012 — Email/password auth first; Google sign-in deferred (optional)
+**Status:** accepted (user directive). Supabase **email/password** (optionally
+magic-link/OTP) needs **zero external setup**, so it's the launch auth method.
+Google sign-in is deferred because even Supabase's Google provider still requires a
+GCP project, an OAuth consent screen, client id/secret, and Android SHA-1
+registration — friction we don't want on the critical path. Google can be added
+later as a pure enhancement. Removes the GCP/OAuth/SHA-1 dependency from Phase 1.
+
 ---
 
 ## Risk register
