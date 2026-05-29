@@ -125,8 +125,11 @@ If reality diverges from the plan, fix the doc; never let it lie again.
 - [x] `balanceCalculator.dart` (client): net balances + greedy debt simplification
       (<= n-1 transfers); 6 tests incl. 1000-iter property test.
 - [ ] `group_balances` view/RPC; per-friend; per-currency (server side). *(needs live project)*
-- [ ] SettleUpPage (full/partial) → `settlements` (+RLS).
-- [ ] `simplify_group_debts` RPC + client mirror + tests.
+- [x] Settle-up UI (bottom sheet in GroupDetailsPage: you pay a member →
+      `expenseRepository.settleUp` → balances recompute). Member names resolved via
+      `socialRepository.getProfiles`.
+- [ ] Debt-simplification *view* (`balanceCalculator.simplifyDebts` exists & tested
+      — show "X pays Y" suggestions).
 - [ ] Activity feed + `activity` writes; comments (`expense_comments`).
 - [ ] Receipts → Supabase Storage `receipts` (reuse `uploadAttachment`).
 - [ ] Notifications: `notify_activity` Edge fn + local notifications.
