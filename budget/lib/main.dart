@@ -33,6 +33,7 @@ import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'firebase_options.dart';
+import 'package:budget/social/supabaseConfig.dart';
 import 'package:easy_localization/easy_localization.dart';
 
 // Requires hot restart when changed
@@ -45,6 +46,10 @@ void main() async {
     await Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,
     );
+    // Spendwise cloud/social backend. No-op (and never throws) until the
+    // SUPABASE_URL / SUPABASE_ANON_KEY --dart-defines are provided, so personal
+    // finance keeps working fully offline on local Drift.
+    await initializeSupabase();
     await EasyLocalization.ensureInitialized();
     sharedPreferences = await SharedPreferences.getInstance();
     database = await constructDb('db');
