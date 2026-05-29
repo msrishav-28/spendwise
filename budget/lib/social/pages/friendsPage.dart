@@ -1,5 +1,6 @@
 import 'package:budget/social/models/friendship.dart';
 import 'package:budget/social/models/profile.dart';
+import 'package:budget/social/repository/authService.dart';
 import 'package:budget/social/repository/socialRepository.dart';
 import 'package:budget/social/widgets/socialScaffold.dart';
 import 'package:budget/struct/settings.dart';
@@ -19,7 +20,7 @@ class FriendsPage extends StatefulWidget {
 }
 
 class _FriendsPageState extends State<FriendsPage> {
-  Future<List<Friendship>>? _future;
+  Future<(List<Friendship>, Map<String, String>)>? _future;
 
   @override
   void initState() {
@@ -27,8 +28,15 @@ class _FriendsPageState extends State<FriendsPage> {
     _reload();
   }
 
-  void _reload() =>
-      setState(() => _future = socialRepository.listFriendships());
+  void _reload() => setState(() => _future = _loadFriends());
+
+  Future<(List<Friendship>, Map<String, String>)> _loadFriends() async {
+    final friends = await socialRepository.listFriendships();
+    final me = authService.currentUserId ?? '';
+    final ids = friends.map((f) => f.otherUser(me)).toList();
+    final profiles = await socialRepository.getProfiles(ids);
+    return (friends, {for (final p in profiles) p.id: p.displayName});
+  }
 
   bool get _outlined => appStateSettings["outlinedIcons"] == true;
 
@@ -57,7 +65,7 @@ class _FriendsPageState extends State<FriendsPage> {
       ],
       slivers: [
         SliverToBoxAdapter(
-          child: FutureBuilder<List<Friendship>>(
+          child: FutureBuilder<(List<Friendship>, Map<String, String>)>(
             future: _future,
             builder: (context, snap) {
               if (snap.connectionState == ConnectionState.waiting) {
@@ -73,7 +81,9 @@ class _FriendsPageState extends State<FriendsPage> {
                       label: "Retry", expandedLayout: false, onTap: _reload),
                 );
               }
-              final friends = snap.data ?? [];
+              final friends = snap.data?.$1 ?? [];
+              final names = snap.data?.$2 ?? {};
+              final me = authService.currentUserId ?? '';
               if (friends.isEmpty) {
                 return SocialMessage(
                   text:
@@ -91,7 +101,10 @@ class _FriendsPageState extends State<FriendsPage> {
                       leading: Icon(_outlined
                           ? Icons.person_outline
                           : Icons.person_rounded),
-                      title: const TextFont(text: "Friend", fontSize: 16),
+                      title: TextFont(
+                        text: names[f.otherUser(me)] ?? "Friend",
+                        fontSize: 16,
+                      ),
                       subtitle: TextFont(text: f.status.name, fontSize: 13),
                     ),
                   const SizedBox(height: 40),
