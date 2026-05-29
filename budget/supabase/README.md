@@ -1,8 +1,13 @@
 # Supabase (Spendwise backend)
 
-Versioned SQL migrations for the Spendwise backend. **These are write-ahead
-drafts** authored before a live project exists (see `docs/04_SUPABASE_BACKEND.md`
-and `docs/SETUP.md`). They are **not yet applied or tested**.
+Versioned SQL migrations for the Spendwise backend (see
+`docs/04_SUPABASE_BACKEND.md` and `docs/SETUP.md`).
+
+**Status (2026-05-29):** all 3 migrations **APPLIED** to project
+`rlrqhspyvevrljlysfyg` via the Management API. Verified: all 19 public tables
+have **RLS enabled with policies**, and PostgREST serves them. Still pending:
+the full **two-user RLS leakage test** (needs email confirmation OFF so two test
+sessions can be created) and repository validation against the live data.
 
 ## Migrations (apply in order)
 

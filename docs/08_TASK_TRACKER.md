@@ -139,6 +139,14 @@ If reality diverges from the plan, fix the doc; never let it lie again.
 
 ---
 
+### Backend status (live)
+- Supabase project `rlrqhspyvevrljlysfyg`: **all 3 migrations applied**; 19 tables,
+  all RLS-enabled with policies; PostgREST serving (200). Connectivity + key valid.
+- **Pending toggle (you):** Authentication → Email → **Confirm email OFF** (dev),
+  so I can create two test sessions to run the full two-user RLS leakage test and
+  validate the auth flow + repositories end-to-end.
+- **Reminder:** revoke the Personal Access Token used to apply migrations.
+
 ### Change log
 - `2026-05-28` — Suite created; baseline committed; fabricated docs removed.
 - `2026-05-28` — Plan approved (Flutter web PWA + mobile; Supabase cloud source of
@@ -153,6 +161,10 @@ If reality diverges from the plan, fix the doc; never let it lie again.
   Flutter confirmed working (3.38.9); `intl` bumped to ^0.20.2; `pub get` + `analyze`
   pass (0 errors). Added `docs/GETTING_STARTED.md` walkthrough; removed the stale
   upstream Firebase Hosting CI workflow.
+- `2026-05-29` — **Backend live**: applied all 3 migrations to Supabase project
+  `rlrqhspyvevrljlysfyg` (fixed 0003 `check_function_bodies` ordering). Verified
+  19/19 tables RLS-enabled with policies; PostgREST serves them. Auth UI built.
+  Pending: email-confirm OFF → full two-user RLS leakage test + repo validation.
 - `2026-05-29` — **Phase 0 green baseline DONE**: migrated deps to Flutter 3.38.9
   (carousel_slider/flutter_sticky_header/value_layout_builder/home_widget; removed
   device_preview) → `flutter build web` GREEN (deployable build/web). Wired
