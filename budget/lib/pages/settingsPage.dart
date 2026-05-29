@@ -30,6 +30,8 @@ import 'package:budget/pages/editWalletsPage.dart';
 import 'package:budget/pages/notificationsPage.dart';
 import 'package:budget/pages/subscriptionsPage.dart';
 import 'package:budget/widgets/accountAndBackup.dart';
+import 'package:budget/social/pages/authPage.dart';
+import 'package:budget/social/supabaseConfig.dart';
 import 'package:budget/widgets/importDB.dart';
 import 'package:budget/widgets/navigationFramework.dart';
 import 'package:budget/widgets/notificationsSettings.dart';
@@ -611,6 +613,17 @@ class SettingsPageContent extends StatelessWidget {
         ExportCSV(),
 
         ImportCSV(),
+
+        if (isSupabaseConfigured) SettingsHeader(title: "Account"),
+        if (isSupabaseConfigured)
+          SettingsContainerOpenPage(
+            openPage: const AuthPage(),
+            title: "Spendwise Account",
+            icon: appStateSettings["outlinedIcons"]
+                ? Icons.account_circle_outlined
+                : Icons.account_circle_rounded,
+            isOutlined: true,
+          ),
 
         SettingsHeader(title: "backups".tr()),
 
