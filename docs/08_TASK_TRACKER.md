@@ -60,10 +60,12 @@ If reality diverges from the plan, fix the doc; never let it lie again.
       associated_titles, scanner_templates, objectives, delete_logs) + `user_id` +
       owner-only RLS + sync indexes + `shared_expense_id` bridge column —
       **drafted, untested**.
-- [ ] `lib/social/repository/personalSync.dart`: push (`getAllNewX` + delete logs →
-      upsert) / pull (changed rows → `processSyncLogs`); reuse `syncClient.dart` logic.
-- [ ] First-login migration: push existing local DB up once.
-- [ ] Optional Realtime on own rows for live multi-device.
+- [x] `lib/social/repository/personalSync.dart`: **file-sync over Supabase Storage**
+      (ADR-014, not the typed 0002 mirror) — uploadSnapshot + pullFromPeers (download
+      peer SQLite, merge via the existing `getAllNewX` + `processSyncLogs` engine).
+      Migration 0004 applied (`personal-sync` bucket + owner-folder RLS). Compile-clean.
+- [x] Triggers: `syncNow()` on sign-in + app resume (push local up, pull cloud).
+- [ ] Multi-device runtime test; change-triggered (debounced) + periodic sync.
 - [x] **Google Sign-In + Google-Drive backup disabled & hidden** (flag
       `googleIntegrationEnabled=false`): signInGoogle/syncData/createSyncBackup
       no-op; login button + fly-in + onboarding tile hidden; settings "Backups"

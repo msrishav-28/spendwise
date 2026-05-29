@@ -94,6 +94,16 @@ device_preview** (debug-only, hardwired off, no compatible release). Keeps us on
 modern, future-proof SDK. Consequence: `intl` had to move to ^0.20.2 (ADR earlier);
 `drift_dev`/`build_runner` still need upgrading before Drift codegen (R15).
 
+### ADR-014 — Personal sync = SQLite-snapshot file-sync over Supabase Storage (not typed row mirror)
+**Status:** accepted. Drift's `toJson()` uses camelCase keys, int-millis dates, and
+**converter columns** (`List<…>` for budget/wallet/member fields) that aren't cleanly
+wire-serializable — so field-level mapping into the typed mirror (0002) is fragile
+and a data-corruption risk. Instead, each device uploads its whole SQLite snapshot to
+a private per-user Supabase Storage folder; peers download and merge via the app's
+**existing** `getAllNewX` + `processSyncLogs` engine (the exact path the old Google-
+Drive sync used). No mapping, lossless, reuses proven code. Supersedes typed-mirror-
+for-personal (0002 tables remain, unused/reserved). Follows ADR-009 even more closely.
+
 ---
 
 ## Risk register
