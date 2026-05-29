@@ -1,4 +1,5 @@
 import 'package:budget/social/repository/authService.dart';
+import 'package:budget/social/repository/personalSync.dart';
 import 'package:budget/social/supabaseConfig.dart';
 import 'package:budget/widgets/button.dart';
 import 'package:budget/widgets/textInput.dart';
@@ -58,6 +59,8 @@ class _AuthPageState extends State<AuthPage> {
       } else {
         await authService.signIn(email: email, password: password);
       }
+      // Push this device's data up and pull anything already in the cloud.
+      personalSync.syncNow();
       if (mounted) Navigator.of(context).pop(true);
     } on AuthException catch (e) {
       if (mounted) setState(() => _error = e.message);

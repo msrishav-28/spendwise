@@ -34,6 +34,7 @@ import 'package:timezone/timezone.dart' as tz;
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'firebase_options.dart';
 import 'package:budget/social/supabaseConfig.dart';
+import 'package:budget/social/repository/personalSync.dart';
 import 'package:easy_localization/easy_localization.dart';
 
 // Requires hot restart when changed
@@ -149,6 +150,7 @@ class App extends StatelessWidget {
           updateGlobalAppLifecycleState: true,
           onAppResume: () async {
             await setHighRefreshRate();
+            personalSync.syncNow();
           },
           child: InitializeBiometrics(
             child: InitializeNotificationService(
