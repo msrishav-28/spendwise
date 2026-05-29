@@ -90,7 +90,10 @@ If reality diverges from the plan, fix the doc; never let it lie again.
       (compiles vs supabase 2.12.4; **untested** pending live project).
       `socialMirror.dart` (Drift offline cache) + outbox still TODO.
 - [~] Realtime membership/group updates — `watchMyMemberships()` stream written.
-- [ ] UI: FriendsPage, GroupsListPage, GroupDetailsPage shells (Cashew design).
+- [x] UI: GroupsListPage (hub, all states + create-group), FriendsPage (add by
+      handle + list), GroupDetailsPage (members; expenses/balances stubbed),
+      SocialMessage. Cashew design (PageFramework/Button/TextInput/TextFont, M3).
+      Reached via Settings "Groups & Friends". Web build green; visual pass pending.
 - [ ] Invite via app-links deep link + `send_invite` Edge fn.
 - [ ] Empty/loading/error states on every page.
 - [ ] E2E: two devices friend + create/join group; RLS verified; offline read works.
@@ -158,6 +161,15 @@ If reality diverges from the plan, fix the doc; never let it lie again.
   don't crash; Supabase init clean. (Headless screenshot can't capture Flutter's
   continuously-rendering canvas — a tooling quirk, not an app issue.)
 - Auth flow + Friends/Groups/Expense UIs still need a human/visual pass once built.
+
+### Next up
+- Phase 5 UI: **Add Shared Expense** flow in GroupDetailsPage — pick payer +
+  amount + split mode + participants, compute with `splitEngine`, persist via
+  `expenseRepository.createExpense`; then show **balances** (`balanceCalculator`)
+  and **Settle up**. Repositories + engines are built & tested; this is wiring + UI.
+- Friend/member **name resolution** (currently shows uid/"Friend") — resolve via profiles.
+- Later: proper nav-destination for Groups (currently a Settings entry), personal
+  Drift↔Supabase sync, deep-link invites + Edge functions.
 
 ### Change log
 - `2026-05-28` — Suite created; baseline committed; fabricated docs removed.
