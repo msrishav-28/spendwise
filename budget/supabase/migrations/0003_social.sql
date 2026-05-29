@@ -7,6 +7,12 @@
 -- DRAFT (write-ahead): RLS here is security-critical and UNTESTED. It MUST pass
 -- two-user leakage tests before any production data (docs/09). Treat as a draft.
 
+-- Allow the SQL helper functions below to reference tables created later in
+-- this same script (their bodies are validated at runtime; they're SECURITY
+-- DEFINER so they remain RLS-safe). Without this, `language sql` bodies are
+-- checked at creation time and fail because e.g. group_members doesn't exist yet.
+set check_function_bodies = off;
+
 -- ===========================================================================
 -- SECURITY DEFINER helpers (bypass RLS to avoid policy recursion)
 -- ===========================================================================
