@@ -41,9 +41,11 @@ If reality diverges from the plan, fix the doc; never let it lie again.
 - [ ] [needs user] Create Vercel project (+ domain); add Google OAuth client (our GCP).
 - [~] Authored `supabase/migrations/0001_profiles.sql` (profiles + RLS + signup
       trigger + friend-lookup RPC) — **drafted, untested** (no live project yet).
-- [ ] Add `supabase_flutter` to `pubspec.yaml`. *(needs Flutter for pub get)*
-- [ ] `lib/social/supabaseConfig.dart` + `.example` (env via `--dart-define`).
-- [ ] Supabase Auth (email + Google); create `profiles` row on signup.
+- [x] Add `supabase_flutter` to `pubspec.yaml` (^2.12.4; resolves + web build green).
+- [x] `lib/social/supabaseConfig.dart` (env via `--dart-define`; guarded no-op init
+      wired into `main.dart` boot). Drop in keys to activate.
+- [ ] Supabase Auth (email only; Google deferred); create `profiles` row on signup.
+      *(needs live Supabase project)*
 - [ ] Feature-flag social login; personal features usable logged-out.
 - [~] Drafted `vercel.json` + `.github/workflows/deploy-web.yml` —
       **finalize when the Vercel project is connected**.
@@ -99,7 +101,9 @@ If reality diverges from the plan, fix the doc; never let it lie again.
 - [ ] E2E: each split mode; reciprocal balances; personal ledger reflects.
 
 ## Phase 6 — Balances, settle-up, simplify, activity, extras
-- [ ] `group_balances` view/RPC; per-friend; per-currency; `balanceCalculator.dart` + tests.
+- [x] `balanceCalculator.dart` (client): net balances + greedy debt simplification
+      (<= n-1 transfers); 6 tests incl. 1000-iter property test.
+- [ ] `group_balances` view/RPC; per-friend; per-currency (server side). *(needs live project)*
 - [ ] SettleUpPage (full/partial) → `settlements` (+RLS).
 - [ ] `simplify_group_debts` RPC + client mirror + tests.
 - [ ] Activity feed + `activity` writes; comments (`expense_comments`).
