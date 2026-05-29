@@ -77,6 +77,7 @@ Debouncer backupDebounce = Debouncer(milliseconds: 5000);
 Future<bool> createSyncBackup(
     {bool changeMadeSync = false,
     bool changeMadeSyncWaitForDebounce = true}) async {
+  if (!googleIntegrationEnabled) return false; // Google Drive backup disabled
   if (appStateSettings["hasSignedIn"] == false) return false;
   if (errorSigningInDuringCloud == true) return false;
   if (appStateSettings["backupSync"] == false) return false;
@@ -199,6 +200,7 @@ Future<bool> runForceSignIn(BuildContext context) async {
 }
 
 Future<bool> syncData(BuildContext context) async {
+  if (!googleIntegrationEnabled) return false; // Google Drive sync disabled
   // Create a new instance of the completer
   if (syncDataCompleter.isCompleted) {
     syncDataCompleter = CancelableCompleter(onCancel: () {

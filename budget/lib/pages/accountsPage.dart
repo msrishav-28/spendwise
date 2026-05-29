@@ -422,6 +422,7 @@ class EnableSignInWithGoogleFlyIn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (!googleIntegrationEnabled) return const SizedBox.shrink();
     if (appStateSettings["enableGoogleLoginFlyIn"] != true ||
         getIsFullScreen(context) == false) return SizedBox.shrink();
     return const SignInWithGoogleFlyIn();

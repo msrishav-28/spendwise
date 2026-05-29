@@ -452,7 +452,7 @@ class OnBoardingPageBodyState extends State<OnBoardingPageBody> {
                   ),
                 )
               : SizedBox.shrink(),
-          getPlatform() == PlatformOS.isIOS
+          (getPlatform() == PlatformOS.isIOS || !googleIntegrationEnabled)
               ? SizedBox.shrink()
               : SettingsContainerOutlined(
                   onTap: () async {

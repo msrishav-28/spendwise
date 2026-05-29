@@ -73,6 +73,13 @@ class GoogleAuthClient extends http.BaseClient {
 signIn.GoogleSignIn? googleSignIn;
 signIn.GoogleSignInAccount? googleUser;
 
+// Spendwise: Google Sign-In + Google Drive backup/sync are DISABLED (we are
+// migrating to Supabase auth + sync). This single non-const flag inertly no-ops
+// the Google code paths and hides their UI, without yet deleting the plumbing
+// that is still referenced in ~16 files (full removal happens when Supabase sync
+// replaces it — ADR-003). Non-const so the dead-code analyzer stays quiet.
+bool googleIntegrationEnabled = false;
+
 Future<bool> signInGoogle(
     {BuildContext? context,
     bool? waitForCompletion,
@@ -80,6 +87,7 @@ Future<bool> signInGoogle(
     bool? drivePermissionsAttachments,
     bool? silentSignIn,
     Function()? next}) async {
+  if (!googleIntegrationEnabled) return false; // Google Sign-In disabled
   // bool isConnected = false;
   if (await checkLockedFeatureIfInDemoMode(context) == false) return false;
   if (appStateSettings["emailScanning"] == false) gMailPermissions = false;
@@ -673,6 +681,7 @@ class GoogleAccountLoginButtonState extends State<GoogleAccountLoginButton> {
 
   @override
   Widget build(BuildContext context) {
+    if (!googleIntegrationEnabled) return const SizedBox.shrink();
     if (widget.navigationSidebarButton == true) {
       return AnimatedSwitcher(
         duration: Duration(milliseconds: 600),
