@@ -151,6 +151,14 @@ If reality diverges from the plan, fix the doc; never let it lie again.
   validate the auth flow + repositories end-to-end.
 - **Reminder:** revoke the Personal Access Token used to apply migrations.
 
+### Runtime status
+- **PWA boots & runs on web with Supabase keys** (served from `build/web`, port 8765
+  via `.claude/launch.json`): console shows normal boot (locale, Material app,
+  default-category seeding) and **zero error logs**. Firebase/Google-disabled paths
+  don't crash; Supabase init clean. (Headless screenshot can't capture Flutter's
+  continuously-rendering canvas — a tooling quirk, not an app issue.)
+- Auth flow + Friends/Groups/Expense UIs still need a human/visual pass once built.
+
 ### Change log
 - `2026-05-28` — Suite created; baseline committed; fabricated docs removed.
 - `2026-05-28` — Plan approved (Flutter web PWA + mobile; Supabase cloud source of
