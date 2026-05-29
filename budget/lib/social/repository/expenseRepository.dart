@@ -1,0 +1,167 @@
+import 'package:budget/social/models/activity.dart';
+import 'package:budget/social/models/expense.dart';
+import 'package:budget/social/models/settlement.dart';
+import 'package:budget/social/repository/authService.dart';
+import 'package:budget/social/supabaseConfig.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+/// CRUD for shared expenses, splits, payers, settlements, comments and the
+/// activity feed (Phase 5/6). Split *amounts* are computed by the caller using
+/// `splitEngine.dart`; this repository only persists them.
+///
+/// Note on the sum-to-total invariant: the server trigger
+/// (`check_splits_sum`, 0003_social.sql) is `deferrable initially deferred`, so
+/// it validates at transaction end. We therefore insert all splits for an
+/// expense in a SINGLE batched insert (one transaction) — they must sum to the
+/// expense total or the insert is rejected. RLS enforces visibility/permissions.
+///
+/// UNTESTED until run against a live Supabase project.
+class ExpenseRepository {
+  SupabaseClient get _db => supabase;
+
+  String _requireUid() {
+    final id = authService.currentUserId;
+    if (id == null) {
+      throw StateError('Must be signed in to use shared expenses.');
+    }
+    return id;
+  }
+
+  // ---------------------------------------------------------------- expenses
+  Future<List<SharedExpense>> listGroupExpenses(String groupId) async {
+    final rows = await _db
+        .from('shared_expenses')
+        .select()
+        .eq('group_id', groupId)
+        .isFilter('deleted_at', null)
+        .order('expense_date', ascending: false);
+    return rows.map(SharedExpense.fromJson).toList();
+  }
+
+  Future<List<ExpenseSplit>> getSplits(String expenseId) async {
+    final rows =
+        await _db.from('expense_splits').select().eq('expense_id', expenseId);
+    return rows.map(ExpenseSplit.fromJson).toList();
+  }
+
+  Future<List<ExpensePayer>> getPayers(String expenseId) async {
+    final rows =
+        await _db.from('expense_payers').select().eq('expense_id', expenseId);
+    return rows.map(ExpensePayer.fromJson).toList();
+  }
+
+  /// Create an expense plus its splits (and optional multiple payers).
+  /// [splits] must already sum to [expense.totalAmount] (compute via splitEngine);
+  /// the server trigger rejects unbalanced splits.
+  Future<SharedExpense> createExpense({
+    required SharedExpense expense,
+    required List<ExpenseSplit> splits,
+    List<ExpensePayer> payers = const [],
+  }) async {
+    final me = _requireUid();
+    final inserted = await _db
+        .from('shared_expenses')
+        .insert({...expense.toJson(), 'created_by': me})
+        .select()
+        .single();
+    final saved = SharedExpense.fromJson(inserted);
+
+    // Stamp the real expense id onto children, then batch-insert (single txn).
+    final splitRows = [
+      for (final s in splits)
+        {...s.toJson(), 'expense_id': saved.id},
+    ];
+    await _db.from('expense_splits').insert(splitRows);
+
+    if (payers.isNotEmpty) {
+      final payerRows = [
+        for (final p in payers) {...p.toJson(), 'expense_id': saved.id},
+      ];
+      await _db.from('expense_payers').insert(payerRows);
+    }
+    return saved;
+  }
+
+  /// Soft-delete an expense (cascade removes splits/payers via FK).
+  Future<void> deleteExpense(String expenseId) async {
+    await _db.from('shared_expenses').update(
+        {'deleted_at': DateTime.now().toUtc().toIso8601String()}).eq(
+        'id', expenseId);
+  }
+
+  // ------------------------------------------------------------- settlements
+  Future<List<Settlement>> listSettlements(String groupId) async {
+    final rows = await _db
+        .from('settlements')
+        .select()
+        .eq('group_id', groupId)
+        .isFilter('deleted_at', null)
+        .order('settled_at', ascending: false);
+    return rows.map(Settlement.fromJson).toList();
+  }
+
+  Future<Settlement> settleUp({
+    String? groupId,
+    required String fromUser,
+    required String toUser,
+    required double amount,
+    required String currency,
+    String? note,
+  }) async {
+    final me = _requireUid();
+    final inserted = await _db.from('settlements').insert({
+      if (groupId != null) 'group_id': groupId,
+      'from_user': fromUser,
+      'to_user': toUser,
+      'amount': amount,
+      'currency': currency,
+      if (note != null) 'note': note,
+      'created_by': me,
+    }).select().single();
+    return Settlement.fromJson(inserted);
+  }
+
+  // -------------------------------------------------------- comments & feed
+  Future<List<ExpenseComment>> listComments(String expenseId) async {
+    final rows = await _db
+        .from('expense_comments')
+        .select()
+        .eq('expense_id', expenseId)
+        .order('created_at');
+    return rows.map(ExpenseComment.fromJson).toList();
+  }
+
+  Future<ExpenseComment> addComment(String expenseId, String body) async {
+    final me = _requireUid();
+    final inserted = await _db.from('expense_comments').insert({
+      'expense_id': expenseId,
+      'author': me,
+      'body': body,
+    }).select().single();
+    return ExpenseComment.fromJson(inserted);
+  }
+
+  Future<List<ActivityEvent>> listGroupActivity(String groupId,
+      {int limit = 50}) async {
+    final rows = await _db
+        .from('activity')
+        .select()
+        .eq('group_id', groupId)
+        .order('created_at', ascending: false)
+        .limit(limit);
+    return rows.map(ActivityEvent.fromJson).toList();
+  }
+
+  /// Live stream of a group's expenses (for the group detail screen).
+  Stream<List<SharedExpense>> watchGroupExpenses(String groupId) {
+    return _db
+        .from('shared_expenses')
+        .stream(primaryKey: ['id'])
+        .eq('group_id', groupId)
+        .order('expense_date', ascending: false)
+        .map((rows) => rows.map(SharedExpense.fromJson).toList());
+  }
+}
+
+/// Shared singleton (matches the app's existing global-instance style).
+final ExpenseRepository expenseRepository = ExpenseRepository();
