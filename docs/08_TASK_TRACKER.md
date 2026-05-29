@@ -99,6 +99,9 @@ If reality diverges from the plan, fix the doc; never let it lie again.
       `migrations/0003_social.sql` — **untested**.
 - [~] Authored sum-to-total constraint trigger (`check_splits_sum`) — **untested**;
       add automated test before applying.
+- [~] `expenseRepository.dart`: expenses/splits/payers/settlements/comments/activity
+      CRUD + Realtime stream (batched split insert for the deferred trigger).
+      Compile-clean; **untested** pending live project.
 - [ ] AddSharedExpensePage (reuse `selectAmount` + `billSplitter` for itemized).
 - [ ] Multi-payer; multi-currency expense (reuse `currencyFunctions`).
 - [ ] Bridge: payer local `Transaction` + nullable `sharedExpenseId` (additive Drift migration).
