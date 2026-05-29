@@ -33,6 +33,7 @@ class _GroupDetailsPageState extends State<GroupDetailsPage> {
   List<GroupMember> _members = [];
   List<SharedExpense> _expenses = [];
   Map<String, double> _net = {};
+  List<Transfer> _transfers = [];
   Map<String, String> _names = {};
 
   @override
@@ -60,13 +61,14 @@ class _GroupDetailsPageState extends State<GroupDetailsPage> {
       final profiles = await socialRepository.getProfiles(ids);
       final expenses =
           await expenseRepository.listGroupExpenses(widget.group.id);
-      final net = await _computeBalances(expenses);
+      final netMinor = await _computeBalances(expenses);
       if (!mounted) return;
       setState(() {
         _members = members;
         _names = {for (final p in profiles) p.id: p.displayName};
         _expenses = expenses;
-        _net = net;
+        _net = netMinor.map((k, v) => MapEntry(k, minorToMoney(v)));
+        _transfers = simplifyDebts(netMinor);
         _loading = false;
       });
     } catch (e) {
@@ -78,7 +80,7 @@ class _GroupDetailsPageState extends State<GroupDetailsPage> {
     }
   }
 
-  Future<Map<String, double>> _computeBalances(
+  Future<Map<String, int>> _computeBalances(
       List<SharedExpense> expenses) async {
     final paid = <String, int>{};
     final owed = <String, int>{};
@@ -94,9 +96,8 @@ class _GroupDetailsPageState extends State<GroupDetailsPage> {
       sent[st.fromUser] = (sent[st.fromUser] ?? 0) + moneyToMinor(st.amount);
       received[st.toUser] = (received[st.toUser] ?? 0) + moneyToMinor(st.amount);
     }
-    final net = computeNetBalances(
+    return computeNetBalances(
         paid: paid, owed: owed, settlementsSent: sent, settlementsReceived: received);
-    return net.map((k, v) => MapEntry(k, minorToMoney(v)));
   }
 
   Future<void> _addExpense() async {
@@ -201,6 +202,31 @@ class _GroupDetailsPageState extends State<GroupDetailsPage> {
                   ),
                 ),
           const SizedBox(height: 24),
+          if (_transfers.isNotEmpty) ...[
+            const TextFont(
+                text: "Suggested settle-ups",
+                fontSize: 18,
+                fontWeight: FontWeight.bold),
+            const SizedBox(height: 4),
+            for (final t in _transfers)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                leading: Icon(_outlined
+                    ? Icons.arrow_forward_outlined
+                    : Icons.arrow_forward_rounded),
+                title: TextFont(
+                    text: "${_name(t.from)} pays ${_name(t.to)}",
+                    fontSize: 14),
+                trailing: TextFont(
+                  text:
+                      "${minorToMoney(t.amountMinor).toStringAsFixed(2)} $cur",
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            const SizedBox(height: 24),
+          ],
           const TextFont(
               text: "Expenses", fontSize: 18, fontWeight: FontWeight.bold),
           const SizedBox(height: 4),
