@@ -28,9 +28,13 @@ If reality diverges from the plan, fix the doc; never let it lie again.
       `frontend_server_aot.dart.snapshot`. Not needed yet (generated `*.g.dart` is
       committed); must upgrade drift/drift_dev/build_runner before regenerating
       Drift code (Phase 5). See risk R15.
-- [~] `flutter build web --release` running (closes the green-baseline gate).
-      `flutter build apk --debug` deferred (web-first).
-- [ ] Capture must-not-break checklist into `09_TESTING_AND_REGRESSION.md`.
+- [x] **`flutter build web --release` GREEN** — migrated deps to Flutter 3.38.9
+      (carousel_slider 5.1.2, flutter_sticky_header 0.8.0, value_layout_builder 0.5.0,
+      home_widget 0.9.2; removed device_preview). All breakage was in stale packages,
+      none in app code. Deployable `build/web` PWA bundle produced. (`flutter build apk`
+      deferred — web-first.)
+- [ ] Capture must-not-break checklist into `09_TESTING_AND_REGRESSION.md` (run the
+      built web PWA / `flutter run` and walk the core flows).
 
 ## Phase 1 — Supabase project + Auth + Vercel pipeline
 - [ ] [needs user] Create Supabase project (URL/anon key; service key server-side).

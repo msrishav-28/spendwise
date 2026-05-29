@@ -85,6 +85,15 @@ GCP project, an OAuth consent screen, client id/secret, and Android SHA-1
 registration — friction we don't want on the critical path. Google can be added
 later as a pure enhancement. Removes the GCP/OAuth/SHA-1 dependency from Phase 1.
 
+### ADR-013 — Migrate up to the installed Flutter 3.38.9 (not pin an older SDK)
+**Status:** accepted (user directive). Rather than pin Flutter to Cashew's
+original ~3.19 SDK, we target the installed latest (3.38.9). The web build broke
+only on stale **packages** (not app code); fixed by upgrading carousel_slider,
+flutter_sticky_header, value_layout_builder, home_widget, and **removing
+device_preview** (debug-only, hardwired off, no compatible release). Keeps us on a
+modern, future-proof SDK. Consequence: `intl` had to move to ^0.20.2 (ADR earlier);
+`drift_dev`/`build_runner` still need upgrading before Drift codegen (R15).
+
 ---
 
 ## Risk register
