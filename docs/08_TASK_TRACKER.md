@@ -44,8 +44,10 @@ If reality diverges from the plan, fix the doc; never let it lie again.
 - [x] Add `supabase_flutter` to `pubspec.yaml` (^2.12.4; resolves + web build green).
 - [x] `lib/social/supabaseConfig.dart` (env via `--dart-define`; guarded no-op init
       wired into `main.dart` boot). Drop in keys to activate.
-- [ ] Supabase Auth (email only; Google deferred); create `profiles` row on signup.
-      *(needs live Supabase project)*
+- [~] Supabase Auth (email only; Google deferred): `authService.dart` written
+      (sign up/in/out, reset, currentUser, onAuthStateChange, fetchMyProfile).
+      `profiles` row auto-created by the DB signup trigger. Auth UI + end-to-end
+      verification need the live project.
 - [ ] Feature-flag social login; personal features usable logged-out.
 - [~] Drafted `vercel.json` + `.github/workflows/deploy-web.yml` —
       **finalize when the Vercel project is connected**.
@@ -77,9 +79,12 @@ If reality diverges from the plan, fix the doc; never let it lie again.
 ## Phase 4 — Social core (friends & groups)
 - [~] Authored `friendships`, `groups`, `group_members` + group-scoped RLS +
       `SECURITY DEFINER` helpers in `migrations/0003_social.sql` — **untested**.
-- [ ] Models: Profile, Friend, Group, GroupMember.
-- [ ] `socialRepository.dart` (CRUD + streams); `socialMirror.dart` (Drift) + outbox.
-- [ ] Realtime membership/group updates.
+- [x] Models: Profile, Friendship, SpendGroup, GroupMember, SharedExpense,
+      ExpenseSplit/Payer/Comment, Settlement, ActivityEvent (+ parse helpers).
+- [~] `socialRepository.dart`: friends + groups CRUD + Realtime membership stream
+      (compiles vs supabase 2.12.4; **untested** pending live project).
+      `socialMirror.dart` (Drift offline cache) + outbox still TODO.
+- [~] Realtime membership/group updates — `watchMyMemberships()` stream written.
 - [ ] UI: FriendsPage, GroupsListPage, GroupDetailsPage shells (Cashew design).
 - [ ] Invite via app-links deep link + `send_invite` Edge fn.
 - [ ] Empty/loading/error states on every page.
@@ -144,3 +149,10 @@ If reality diverges from the plan, fix the doc; never let it lie again.
   Flutter confirmed working (3.38.9); `intl` bumped to ^0.20.2; `pub get` + `analyze`
   pass (0 errors). Added `docs/GETTING_STARTED.md` walkthrough; removed the stale
   upstream Firebase Hosting CI workflow.
+- `2026-05-29` — **Phase 0 green baseline DONE**: migrated deps to Flutter 3.38.9
+  (carousel_slider/flutter_sticky_header/value_layout_builder/home_widget; removed
+  device_preview) → `flutter build web` GREEN (deployable build/web). Wired
+  `supabase_flutter` + `supabaseConfig` (guarded boot). Built & tested split engine
+  + balance calculator (22 tests). Wrote social models, `authService`, and
+  `socialRepository` (friends/groups CRUD + Realtime; compile-clean, untested
+  pending live Supabase). build_runner still blocked (R15).
