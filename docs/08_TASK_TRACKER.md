@@ -44,10 +44,11 @@ If reality diverges from the plan, fix the doc; never let it lie again.
 - [x] Add `supabase_flutter` to `pubspec.yaml` (^2.12.4; resolves + web build green).
 - [x] `lib/social/supabaseConfig.dart` (env via `--dart-define`; guarded no-op init
       wired into `main.dart` boot). Drop in keys to activate.
-- [~] Supabase Auth (email only; Google deferred): `authService.dart` written
-      (sign up/in/out, reset, currentUser, onAuthStateChange, fetchMyProfile).
-      `profiles` row auto-created by the DB signup trigger. Auth UI + end-to-end
-      verification need the live project.
+- [~] Supabase Auth (email only; Google deferred): `authService.dart` +
+      `pages/authPage.dart` (sign in/up UI in Cashew widgets) written.
+      `profiles` row auto-created by the DB signup trigger. Connectivity verified
+      (GoTrue 200, key valid). Still TODO: apply migrations, turn OFF email
+      confirmation, wire AuthPage into nav, and verify the flow at runtime.
 - [ ] Feature-flag social login; personal features usable logged-out.
 - [~] Drafted `vercel.json` + `.github/workflows/deploy-web.yml` —
       **finalize when the Vercel project is connected**.
