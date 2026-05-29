@@ -64,7 +64,11 @@ If reality diverges from the plan, fix the doc; never let it lie again.
       upsert) / pull (changed rows → `processSyncLogs`); reuse `syncClient.dart` logic.
 - [ ] First-login migration: push existing local DB up once.
 - [ ] Optional Realtime on own rows for live multi-device.
-- [ ] Retire Google-Drive auto-sync; keep manual export/import.
+- [x] **Google Sign-In + Google-Drive backup disabled & hidden** (flag
+      `googleIntegrationEnabled=false`): signInGoogle/syncData/createSyncBackup
+      no-op; login button + fly-in + onboarding tile hidden; settings "Backups"
+      keeps only local Export/Import. Web build green. (Full code/dep deletion
+      deferred to the Supabase-sync replacement.)
 - [ ] Route Firestore shared-budgets to new system; remove `firebase_*` +
       `recaptcha_enterprise_flutter` once unused.
 - [ ] E2E: device A ⇄ device B/web; offline edit reconciles; regression green.
