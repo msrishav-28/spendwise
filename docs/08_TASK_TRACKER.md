@@ -112,7 +112,10 @@ If reality diverges from the plan, fix the doc; never let it lie again.
 - [~] `expenseRepository.dart`: expenses/splits/payers/settlements/comments/activity
       CRUD + Realtime stream (batched split insert for the deferred trigger).
       Compile-clean; **untested** pending live project.
-- [ ] AddSharedExpensePage (reuse `selectAmount` + `billSplitter` for itemized).
+- [x] AddSharedExpensePage (v1: equal split among members, paid by current user;
+      splitEngine -> expenseRepository.createExpense). GroupDetailsPage shows
+      computed balances (balanceCalculator) + expenses list + Add action.
+- [ ] Per-mode split picker (exact/percent/shares/adjustment/itemized), payer picker.
 - [ ] Multi-payer; multi-currency expense (reuse `currencyFunctions`).
 - [ ] Bridge: payer local `Transaction` + nullable `sharedExpenseId` (additive Drift migration).
 - [ ] Edit/delete reconciles linked local transaction.
@@ -151,10 +154,9 @@ If reality diverges from the plan, fix the doc; never let it lie again.
 ### Backend status (live)
 - Supabase project `rlrqhspyvevrljlysfyg`: **all 3 migrations applied**; 19 tables,
   all RLS-enabled with policies; PostgREST serving (200). Connectivity + key valid.
-- **Pending toggle (you):** Authentication → Email → **Confirm email OFF** (dev),
-  so I can create two test sessions to run the full two-user RLS leakage test and
-  validate the auth flow + repositories end-to-end.
-- **Reminder:** revoke the Personal Access Token used to apply migrations.
+- Email confirmation **OFF** (done) → two-user **RLS leakage test passed 13/13**;
+  sum-to-total trigger verified; expense-insert `42501` found & fixed.
+- **Reminder (you):** revoke the Personal Access Token (still active; used for 0004).
 
 ### Runtime status
 - **PWA boots & runs on web with Supabase keys** (served from `build/web`, port 8765
@@ -163,6 +165,13 @@ If reality diverges from the plan, fix the doc; never let it lie again.
   don't crash; Supabase init clean. (Headless screenshot can't capture Flutter's
   continuously-rendering canvas — a tooling quirk, not an app issue.)
 - Auth flow + Friends/Groups/Expense UIs still need a human/visual pass once built.
+
+### Core loop status (2026-05-29)
+**Done in code & compiling:** sign in → create group → add friend → add shared
+expense (equal split, tested engine → validated repo) → see balances. Personal
+sync (Storage file-sync) + triggers. Web build green with keys; app boots clean.
+**Needs runtime/visual verification** (CanvasKit defeats headless screenshots):
+click-through of the social flow + 2-device personal-sync test.
 
 ### Next up
 - Phase 5 UI: **Add Shared Expense** flow in GroupDetailsPage — pick payer +
