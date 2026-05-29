@@ -115,7 +115,8 @@ If reality diverges from the plan, fix the doc; never let it lie again.
 - [x] AddSharedExpensePage (v1: equal split among members, paid by current user;
       splitEngine -> expenseRepository.createExpense). GroupDetailsPage shows
       computed balances (balanceCalculator) + expenses list + Add action.
-- [ ] Per-mode split picker (exact/percent/shares/adjustment/itemized), payer picker.
+- [x] Per-mode split picker: equal/exact/percent/shares + participant checkboxes
+      (SplitException surfaced inline). Adjustment/itemized + payer picker remain.
 - [ ] Multi-payer; multi-currency expense (reuse `currencyFunctions`).
 - [ ] Bridge: payer local `Transaction` + nullable `sharedExpenseId` (additive Drift migration).
 - [ ] Edit/delete reconciles linked local transaction.
@@ -128,8 +129,9 @@ If reality diverges from the plan, fix the doc; never let it lie again.
 - [x] Settle-up UI (bottom sheet in GroupDetailsPage: you pay a member →
       `expenseRepository.settleUp` → balances recompute). Member names resolved via
       `socialRepository.getProfiles`.
-- [ ] Debt-simplification *view* (`balanceCalculator.simplifyDebts` exists & tested
-      — show "X pays Y" suggestions).
+- [x] Debt-simplification view: "Suggested settle-ups" (`simplifyDebts`, minimal
+      "X pays Y <amount>" transfers) in GroupDetailsPage.
+- [x] Friend display-name resolution in the Friends list.
 - [ ] Activity feed + `activity` writes; comments (`expense_comments`).
 - [ ] Receipts → Supabase Storage `receipts` (reuse `uploadAttachment`).
 - [ ] Notifications: `notify_activity` Edge fn + local notifications.
@@ -177,13 +179,19 @@ sync (Storage file-sync) + triggers. Web build green with keys; app boots clean.
 click-through of the social flow + 2-device personal-sync test.
 
 ### Next up
-- Phase 5 UI: **Add Shared Expense** flow in GroupDetailsPage — pick payer +
-  amount + split mode + participants, compute with `splitEngine`, persist via
-  `expenseRepository.createExpense`; then show **balances** (`balanceCalculator`)
-  and **Settle up**. Repositories + engines are built & tested; this is wiring + UI.
-- Friend/member **name resolution** (currently shows uid/"Friend") — resolve via profiles.
-- Later: proper nav-destination for Groups (currently a Settings entry), personal
-  Drift↔Supabase sync, deep-link invites + Edge functions.
+Splitwise UI feature set is largely complete (groups, friends, expenses w/
+equal/exact/percent/shares, balances, settle-up, debt-simplification, names).
+Remaining, roughly in priority:
+1. **Personal-ledger bridge** (the product's core integration): materialize the
+   payer's share as a local Cashew `Transaction` tagged `sharedExpenseId` so shared
+   expenses appear in personal budgets/net worth. **Blocked by R15** — needs the
+   `drift`/`drift_dev`/`build_runner` upgrade first (regenerates the 7.6k-line DB
+   layer → risky; do as a careful, tested step with git revert ready).
+2. Multi-device personal-sync runtime test (two signed-in sessions).
+3. Phase 6 extras: activity feed, comments, receipts (Storage), notifications;
+   adjustment/itemized split modes + payer picker.
+4. Proper top-level nav destination for Groups (currently a Settings entry);
+   change-triggered/periodic personal sync; deep-link invites + Edge functions.
 
 ### Change log
 - `2026-05-28` — Suite created; baseline committed; fabricated docs removed.
