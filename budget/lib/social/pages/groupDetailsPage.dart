@@ -102,7 +102,8 @@ class _GroupDetailsPageState extends State<GroupDetailsPage> {
   Future<void> _addExpense() async {
     final added = await pushRoute(
       context,
-      AddSharedExpensePage(group: widget.group, members: _members),
+      AddSharedExpensePage(
+          group: widget.group, members: _members, names: _names),
     );
     if (added == true) _load();
   }
