@@ -33,7 +33,7 @@ class AddSharedExpensePage extends StatefulWidget {
 }
 
 // The modes exposed in the UI (splitEngine also has adjustment/itemized).
-enum _Mode { equal, exact, percent, shares }
+enum _Mode { equal, exact, percent, shares, adjustment }
 
 extension on _Mode {
   String get label => switch (this) {
@@ -41,12 +41,14 @@ extension on _Mode {
         _Mode.exact => "Exact",
         _Mode.percent => "%",
         _Mode.shares => "Shares",
+        _Mode.adjustment => "+/-",
       };
   SplitMode get splitMode => switch (this) {
         _Mode.equal => SplitMode.equal,
         _Mode.exact => SplitMode.exact,
         _Mode.percent => SplitMode.percent,
         _Mode.shares => SplitMode.shares,
+        _Mode.adjustment => SplitMode.adjustment,
       };
 }
 
@@ -61,6 +63,8 @@ class _AddSharedExpensePageState extends State<AddSharedExpensePage> {
   late final Map<String, TextEditingController> _value = {
     for (final id in _allIds) id: TextEditingController(),
   };
+  late String _payer =
+      authService.currentUserId ?? (_allIds.isNotEmpty ? _allIds.first : '');
   _Mode _mode = _Mode.equal;
   bool _busy = false;
   String? _error;
@@ -84,6 +88,7 @@ class _AddSharedExpensePageState extends State<AddSharedExpensePage> {
         _Mode.exact => widget.group.defaultCurrency,
         _Mode.percent => "%",
         _Mode.shares => "shares",
+        _Mode.adjustment => widget.group.defaultCurrency,
         _Mode.equal => "",
       };
 
@@ -103,6 +108,14 @@ class _AddSharedExpensePageState extends State<AddSharedExpensePage> {
       case _Mode.shares:
         final m = {for (final id in ids) id: num.parse(_value[id]!.text.trim())};
         return splitShares(totalMinor, m);
+      case _Mode.adjustment:
+        // Empty input = no adjustment (0). Splitwise semantics: each person
+        // pays an equal share of (total - sum(adj)) plus their adjustment.
+        final adj = <String, int>{
+          for (final id in ids)
+            id: moneyToMinor(double.tryParse(_value[id]!.text.trim()) ?? 0),
+        };
+        return splitAdjustment(totalMinor, ids, adj);
     }
   }
 
@@ -140,7 +153,7 @@ class _AddSharedExpensePageState extends State<AddSharedExpensePage> {
         description: desc,
         totalAmount: amount,
         currency: widget.group.defaultCurrency,
-        paidBy: me,
+        paidBy: _payer,
         splitType: _mode.splitMode,
         expenseDate: DateTime.now(),
         createdBy: me,
@@ -165,14 +178,18 @@ class _AddSharedExpensePageState extends State<AddSharedExpensePage> {
       } catch (_) {}
 
       // --- Personal-ledger bridge (ADR-005, Phase 5 differentiator) ----------
-      // Drop a local Cashew transaction for the payer's actual outflow so the
-      // shared expense reflects in personal budgets/net worth. Tag it with the
-      // shared expense's id so future edit/delete can reconcile.
-      try {
-        await _materializeLocalTransaction(saved);
-      } catch (e) {
-        // Bridge failure must not block the shared expense itself.
-        debugPrint("personal-ledger bridge failed: $e");
+      // Drop a local Cashew transaction for MY actual outflow so the shared
+      // expense reflects in MY personal budgets/net worth. Tag it with the
+      // shared expense's id so future edit/delete can reconcile. We only do
+      // this when the current user is the payer (otherwise the money didn't
+      // leave my wallet — credit/debt handling is a follow-up).
+      if (_payer == _me) {
+        try {
+          await _materializeLocalTransaction(saved);
+        } catch (e) {
+          // Bridge failure must not block the shared expense itself.
+          debugPrint("personal-ledger bridge failed: $e");
+        }
       }
 
       if (mounted) Navigator.of(context).pop(true);
@@ -234,7 +251,32 @@ class _AddSharedExpensePageState extends State<AddSharedExpensePage> {
                   keyboardType:
                       const TextInputType.numberWithOptions(decimal: true),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 12),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 18),
+                  child: Row(
+                    children: [
+                      const TextFont(text: "Paid by", fontSize: 15),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: DropdownButton<String>(
+                          isExpanded: true,
+                          value: _allIds.contains(_payer)
+                              ? _payer
+                              : (_allIds.isNotEmpty ? _allIds.first : null),
+                          items: [
+                            for (final id in _allIds)
+                              DropdownMenuItem(
+                                  value: id, child: Text(_label(id))),
+                          ],
+                          onChanged: (v) =>
+                              setState(() => _payer = v ?? _payer),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 8),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   child: SegmentedButton<_Mode>(
