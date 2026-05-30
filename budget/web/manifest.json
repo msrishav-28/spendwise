@@ -1,13 +1,13 @@
 {
-    "name": "Cashew",
-    "short_name": "Cashew",
+    "name": "Spendwise",
+    "short_name": "Spendwise",
     "id": "/",
     "start_url": "/",
     "scope": "/",
     "display": "standalone",
     "background_color": "#ffffff",
     "theme_color": "#5f85c2",
-    "description": "A budget and financial tracking application designed for you",
+    "description": "Personal finance + Splitwise-style shared expenses in one app.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
