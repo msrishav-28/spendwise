@@ -5,6 +5,7 @@ import 'package:budget/social/models/expense.dart';
 import 'package:budget/social/models/group.dart';
 import 'package:budget/social/models/parse.dart';
 import 'package:budget/social/pages/addSharedExpensePage.dart';
+import 'package:budget/social/pages/expenseDetailsPage.dart';
 import 'package:budget/social/repository/authService.dart';
 import 'package:budget/social/repository/balanceCalculator.dart';
 import 'package:budget/social/repository/expenseRepository.dart';
@@ -305,6 +306,12 @@ class _GroupDetailsPageState extends State<GroupDetailsPage> {
                   fontSize: 14,
                   fontWeight: FontWeight.bold,
                 ),
+                onTap: () async {
+                  await pushRoute(
+                      context,
+                      ExpenseDetailsPage(expense: x, names: _names));
+                  if (mounted) _load();
+                },
                 onLongPress: () => _deleteExpense(x),
               ),
           const SizedBox(height: 12),
