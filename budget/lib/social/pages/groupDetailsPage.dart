@@ -1,3 +1,4 @@
+import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
 import 'package:budget/social/models/expense.dart';
 import 'package:budget/social/models/group.dart';
@@ -8,7 +9,9 @@ import 'package:budget/social/repository/balanceCalculator.dart';
 import 'package:budget/social/repository/expenseRepository.dart';
 import 'package:budget/social/repository/socialRepository.dart';
 import 'package:budget/social/widgets/socialScaffold.dart';
+import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/settings.dart';
+import 'package:drift/drift.dart' hide Column;
 import 'package:budget/widgets/button.dart';
 import 'package:budget/widgets/framework/pageFramework.dart';
 import 'package:budget/widgets/framework/popupFramework.dart';
@@ -107,6 +110,45 @@ class _GroupDetailsPageState extends State<GroupDetailsPage> {
           group: widget.group, members: _members, names: _names),
     );
     if (added == true) _load();
+  }
+
+  Future<void> _deleteExpense(SharedExpense expense) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text("Delete expense?"),
+        content: Text(
+            "Remove '${expense.description}' from the group and the linked Cashew transaction?"),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text("Cancel")),
+          TextButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: const Text("Delete")),
+        ],
+      ),
+    );
+    if (confirm != true) return;
+    try {
+      // Bridge cleanup: delete any local Cashew transactions linked to this
+      // shared expense (deleteTransaction generates a DeleteLog so personal
+      // sync picks it up on other devices).
+      final linked = await (database.select(database.transactions)
+            ..where((t) => t.sharedExpenseId.equals(expense.id)))
+          .get();
+      for (final t in linked) {
+        await database.deleteTransaction(t.transactionPk);
+      }
+      await expenseRepository.deleteExpense(expense.id);
+      if (mounted) _load();
+    } catch (e) {
+      debugPrint("Delete shared expense failed: $e");
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text("Couldn't delete: $e")));
+      }
+    }
   }
 
   Future<void> _settleUp() async {
@@ -250,6 +292,7 @@ class _GroupDetailsPageState extends State<GroupDetailsPage> {
                   fontSize: 14,
                   fontWeight: FontWeight.bold,
                 ),
+                onLongPress: () => _deleteExpense(x),
               ),
           const SizedBox(height: 12),
           Center(
