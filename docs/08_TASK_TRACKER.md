@@ -22,12 +22,10 @@ If reality diverges from the plan, fix the doc; never let it lie again.
 - [x] `flutter pub get` resolves (after bumping `intl ^0.18.1 -> ^0.20.2` for Flutter 3.38.9).
 - [x] `flutter analyze` baseline recorded: **0 errors, 140 warnings, 5651 infos**
       (all pre-existing Cashew lint noise; intl bump introduced no errors).
-- [!] `dart run build_runner build` BLOCKED: drift_dev/build_runner pins
-      (`^2.14.0`/`^2.4.7`) are too old for Flutter 3.38.9 — the build script expects
-      `frontend_server.dart.snapshot`, but the SDK now ships
-      `frontend_server_aot.dart.snapshot`. Not needed yet (generated `*.g.dart` is
-      committed); must upgrade drift/drift_dev/build_runner before regenerating
-      Drift code (Phase 5). See risk R15.
+- [x] **R15 resolved**: `flutter upgrade` → Flutter 3.44.0 / Dart 3.12.0
+      (which has `dart build`); drift/drift_dev → ^2.33.0; build_runner → ^2.15.0;
+      material_symbols_icons → 4.2928.1; flutter_launcher_icons → ^0.14.4.
+      `dart run build_runner build` succeeds; schema bumped to v47; web build green.
 - [x] **`flutter build web --release` GREEN** — migrated deps to Flutter 3.38.9
       (carousel_slider 5.1.2, flutter_sticky_header 0.8.0, value_layout_builder 0.5.0,
       home_widget 0.9.2; removed device_preview). All breakage was in stale packages,
@@ -118,7 +116,12 @@ If reality diverges from the plan, fix the doc; never let it lie again.
 - [x] Per-mode split picker: equal/exact/percent/shares + participant checkboxes
       (SplitException surfaced inline). Adjustment/itemized + payer picker remain.
 - [ ] Multi-payer; multi-currency expense (reuse `currencyFunctions`).
-- [ ] Bridge: payer local `Transaction` + nullable `sharedExpenseId` (additive Drift migration).
+- [x] **Bridge: payer local `Transaction` + nullable `sharedExpenseId`** (additive
+      Drift migration v46→v47). After `createExpense`, materialise a Cashew transaction
+      (amount = -total, paid=true, sharedExpenseId = saved.id) via
+      `database.createOrUpdateTransaction(insert:true)`. Shared expenses now appear in
+      personal budgets/charts/net worth. Edit/delete reconciliation on the back-link
+      = next refinement.
 - [ ] Edit/delete reconciles linked local transaction.
 - [ ] E2E: each split mode; reciprocal balances; personal ledger reflects.
 
@@ -182,12 +185,14 @@ click-through of the social flow + 2-device personal-sync test.
 Splitwise UI feature set is largely complete (groups, friends, expenses w/
 equal/exact/percent/shares, balances, settle-up, debt-simplification, names).
 Remaining, roughly in priority:
-1. **Personal-ledger bridge** (the product's core integration): materialize the
-   payer's share as a local Cashew `Transaction` tagged `sharedExpenseId` so shared
-   expenses appear in personal budgets/net worth. **Blocked by R15** — needs the
-   `drift`/`drift_dev`/`build_runner` upgrade first (regenerates the 7.6k-line DB
-   layer → risky; do as a careful, tested step with git revert ready).
-2. Multi-device personal-sync runtime test (two signed-in sessions).
+1. ~~Personal-ledger bridge~~ — **done** (Flutter 3.44/Dart 3.12 SDK upgrade
+   resolved R15; drift codegen unblocked; column added + wired).
+2. **Bridge refinements**: edit/delete of a shared expense should reconcile the
+   linked local transaction (`sharedExpenseId` makes this clean); allow the user to
+   pick the category (currently auto-uses the first category).
+3. **The actual rebrand to Spendwise** (Phase 3 — app id, label, deep-link host,
+   46 "Cashew" string refs).
+4. Multi-device personal-sync runtime test (two signed-in sessions).
 3. Phase 6 extras: activity feed, comments, receipts (Storage), notifications;
    adjustment/itemized split modes + payer picker.
 4. Proper top-level nav destination for Groups (currently a Settings entry);
