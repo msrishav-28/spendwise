@@ -146,6 +146,23 @@ class ExpenseRepository {
     return ExpenseComment.fromJson(inserted);
   }
 
+  /// Append an event to a group's activity feed (RLS: actor must = auth.uid()).
+  Future<void> recordActivity({
+    required String groupId,
+    required ActivityVerb verb,
+    String? objectId,
+    required String summary,
+  }) async {
+    final me = _requireUid();
+    await _db.from('activity').insert({
+      'group_id': groupId,
+      'actor': me,
+      'verb': verb.wire,
+      if (objectId != null) 'object_id': objectId,
+      'summary': summary,
+    });
+  }
+
   Future<List<ActivityEvent>> listGroupActivity(String groupId,
       {int limit = 50}) async {
     final rows = await _db

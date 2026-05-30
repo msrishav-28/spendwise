@@ -1,5 +1,6 @@
 import 'package:budget/database/tables.dart';
 import 'package:budget/functions.dart';
+import 'package:budget/social/models/activity.dart';
 import 'package:budget/social/models/expense.dart';
 import 'package:budget/social/models/group.dart';
 import 'package:budget/social/models/parse.dart';
@@ -37,6 +38,7 @@ class _GroupDetailsPageState extends State<GroupDetailsPage> {
   List<SharedExpense> _expenses = [];
   Map<String, double> _net = {};
   List<Transfer> _transfers = [];
+  List<ActivityEvent> _activity = [];
   Map<String, String> _names = {};
 
   @override
@@ -65,6 +67,8 @@ class _GroupDetailsPageState extends State<GroupDetailsPage> {
       final expenses =
           await expenseRepository.listGroupExpenses(widget.group.id);
       final netMinor = await _computeBalances(expenses);
+      final activity =
+          await expenseRepository.listGroupActivity(widget.group.id, limit: 25);
       if (!mounted) return;
       setState(() {
         _members = members;
@@ -72,6 +76,7 @@ class _GroupDetailsPageState extends State<GroupDetailsPage> {
         _expenses = expenses;
         _net = netMinor.map((k, v) => MapEntry(k, minorToMoney(v)));
         _transfers = simplifyDebts(netMinor);
+        _activity = activity;
         _loading = false;
       });
     } catch (e) {
@@ -141,6 +146,14 @@ class _GroupDetailsPageState extends State<GroupDetailsPage> {
         await database.deleteTransaction(t.transactionPk);
       }
       await expenseRepository.deleteExpense(expense.id);
+      try {
+        await expenseRepository.recordActivity(
+          groupId: widget.group.id,
+          verb: ActivityVerb.deletedExpense,
+          objectId: expense.id,
+          summary: expense.description,
+        );
+      } catch (_) {/* activity is informational */}
       if (mounted) _load();
     } catch (e) {
       debugPrint("Delete shared expense failed: $e");
@@ -302,10 +315,54 @@ class _GroupDetailsPageState extends State<GroupDetailsPage> {
               onTap: _addExpense,
             ),
           ),
+          const SizedBox(height: 24),
+          const TextFont(
+              text: "Activity", fontSize: 18, fontWeight: FontWeight.bold),
+          const SizedBox(height: 4),
+          if (_activity.isEmpty)
+            TextFont(
+              text: "No activity yet.",
+              fontSize: 14,
+              textColor: Theme.of(context).colorScheme.outline,
+            )
+          else
+            for (final a in _activity)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                title: TextFont(
+                    text: "${_name(a.actor)} ${_verbText(a.verb)}",
+                    fontSize: 14),
+                subtitle: TextFont(text: a.summary, fontSize: 12, maxLines: 2),
+                trailing: TextFont(
+                  text: _relativeTime(a.createdAt),
+                  fontSize: 11,
+                  textColor: Theme.of(context).colorScheme.outline,
+                ),
+              ),
           const SizedBox(height: 40),
         ],
       ),
     );
+  }
+
+  String _verbText(ActivityVerb v) => switch (v) {
+        ActivityVerb.addedExpense => "added an expense",
+        ActivityVerb.editedExpense => "edited an expense",
+        ActivityVerb.deletedExpense => "deleted an expense",
+        ActivityVerb.settled => "settled up",
+        ActivityVerb.commented => "commented",
+        ActivityVerb.joined => "joined the group",
+        ActivityVerb.unknown => "did something",
+      };
+
+  String _relativeTime(DateTime dt) {
+    final d = DateTime.now().toUtc().difference(dt.toUtc());
+    if (d.inMinutes < 1) return "just now";
+    if (d.inHours < 1) return "${d.inMinutes}m ago";
+    if (d.inDays < 1) return "${d.inHours}h ago";
+    if (d.inDays < 30) return "${d.inDays}d ago";
+    return "${(d.inDays / 30).floor()}mo ago";
   }
 }
 
@@ -355,6 +412,14 @@ class _SettleUpFormState extends State<_SettleUpForm> {
         amount: amount,
         currency: widget.group.defaultCurrency,
       );
+      try {
+        await expenseRepository.recordActivity(
+          groupId: widget.group.id,
+          verb: ActivityVerb.settled,
+          summary:
+              "Paid ${widget.nameFor(_payee)} ${amount.toStringAsFixed(2)} ${widget.group.defaultCurrency}",
+        );
+      } catch (_) {}
       if (mounted) Navigator.of(context).pop(true);
     } catch (e) {
       if (mounted) {

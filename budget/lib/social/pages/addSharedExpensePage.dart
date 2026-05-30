@@ -1,4 +1,5 @@
 import 'package:budget/database/tables.dart';
+import 'package:budget/social/models/activity.dart';
 import 'package:budget/social/models/expense.dart';
 import 'package:budget/social/models/group.dart';
 import 'package:budget/social/models/parse.dart';
@@ -151,6 +152,17 @@ class _AddSharedExpensePageState extends State<AddSharedExpensePage> {
       ];
       final saved = await expenseRepository.createExpense(
           expense: expense, splits: splits);
+
+      // Append to the group's activity feed (informational; don't block on failure).
+      try {
+        await expenseRepository.recordActivity(
+          groupId: widget.group.id,
+          verb: ActivityVerb.addedExpense,
+          objectId: saved.id,
+          summary:
+              "${saved.description} • ${saved.totalAmount.toStringAsFixed(2)} ${saved.currency}",
+        );
+      } catch (_) {}
 
       // --- Personal-ledger bridge (ADR-005, Phase 5 differentiator) ----------
       // Drop a local Cashew transaction for the payer's actual outflow so the
