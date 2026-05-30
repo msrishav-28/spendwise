@@ -124,7 +124,7 @@ class _GroupDetailsPageState extends State<GroupDetailsPage> {
       builder: (ctx) => AlertDialog(
         title: const Text("Delete expense?"),
         content: Text(
-            "Remove '${expense.description}' from the group and the linked Cashew transaction?"),
+            "Remove '${expense.description}' from the group and the linked personal transaction?"),
         actions: [
           TextButton(
               onPressed: () => Navigator.of(ctx).pop(false),

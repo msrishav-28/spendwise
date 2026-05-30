@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:budget/social/models/activity.dart';
 import 'package:budget/social/models/expense.dart';
 import 'package:budget/social/models/settlement.dart';
@@ -104,6 +106,44 @@ class ExpenseRepository {
     if (paidBy != null) patch['paid_by'] = paidBy;
     if (patch.isEmpty) return;
     await _db.from('shared_expenses').update(patch).eq('id', id);
+  }
+
+  /// Upload a receipt image to the `receipts` Storage bucket and stamp its
+  /// path on shared_expenses.receipt_url. Path: `<groupId>/<expenseId>/<ts>.<ext>`.
+  /// RLS (0005) restricts to group members.
+  Future<String> uploadReceipt({
+    required String expenseId,
+    required String groupId,
+    required Uint8List bytes,
+    required String contentType,
+    required String ext,
+  }) async {
+    final path =
+        '$groupId/$expenseId/${DateTime.now().millisecondsSinceEpoch}.$ext';
+    await _db.storage.from('receipts').uploadBinary(
+          path,
+          bytes,
+          fileOptions:
+              FileOptions(upsert: true, contentType: contentType),
+        );
+    await _db
+        .from('shared_expenses')
+        .update({'receipt_url': path}).eq('id', expenseId);
+    return path;
+  }
+
+  /// Short-lived signed URL to display a private receipt image.
+  Future<String> signedReceiptUrl(String path, {int expiresIn = 3600}) {
+    return _db.storage.from('receipts').createSignedUrl(path, expiresIn);
+  }
+
+  /// Remove a receipt: delete from Storage and clear shared_expenses.receipt_url.
+  Future<void> removeReceipt(
+      {required String expenseId, required String path}) async {
+    await _db.storage.from('receipts').remove([path]);
+    await _db
+        .from('shared_expenses')
+        .update({'receipt_url': null}).eq('id', expenseId);
   }
 
   /// Soft-delete an expense (cascade removes splits/payers via FK).

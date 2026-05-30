@@ -14,6 +14,7 @@ import 'package:budget/widgets/textInput.dart';
 import 'package:budget/widgets/textWidgets.dart';
 import 'package:drift/drift.dart' hide Column;
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 /// Tap a shared expense to see the split breakdown + comments thread.
 class ExpenseDetailsPage extends StatefulWidget {
@@ -35,6 +36,9 @@ class _ExpenseDetailsPageState extends State<ExpenseDetailsPage> {
   List<ExpenseSplit> _splits = [];
   List<ExpenseComment> _comments = [];
   late String _description = widget.expense.description;
+  late String? _receiptPath = widget.expense.receiptUrl;
+  String? _signedReceiptUrl;
+  bool _uploadingReceipt = false;
   final _commentInput = TextEditingController();
   bool _posting = false;
 
@@ -68,10 +72,17 @@ class _ExpenseDetailsPageState extends State<ExpenseDetailsPage> {
     try {
       final splits = await expenseRepository.getSplits(widget.expense.id);
       final comments = await expenseRepository.listComments(widget.expense.id);
+      String? signed;
+      if (_receiptPath != null && _receiptPath!.isNotEmpty) {
+        try {
+          signed = await expenseRepository.signedReceiptUrl(_receiptPath!);
+        } catch (_) {/* expired bucket / missing file → show empty state */}
+      }
       if (!mounted) return;
       setState(() {
         _splits = splits;
         _comments = comments;
+        _signedReceiptUrl = signed;
         _loading = false;
       });
     } catch (e) {
@@ -98,6 +109,82 @@ class _ExpenseDetailsPageState extends State<ExpenseDetailsPage> {
       }
     } finally {
       if (mounted) setState(() => _posting = false);
+    }
+  }
+
+  Future<void> _pickAndUploadReceipt() async {
+    if (_uploadingReceipt) return;
+    final gid = widget.expense.groupId;
+    if (gid == null) return; // non-group expense — receipts are group-scoped
+    setState(() => _uploadingReceipt = true);
+    try {
+      final picked = await ImagePicker()
+          .pickImage(source: ImageSource.gallery, maxWidth: 1600);
+      if (picked == null) {
+        setState(() => _uploadingReceipt = false);
+        return;
+      }
+      final bytes = await picked.readAsBytes();
+      final ext = picked.name.contains('.')
+          ? picked.name.split('.').last.toLowerCase()
+          : 'jpg';
+      final contentType = (ext == 'png') ? 'image/png' : 'image/jpeg';
+      final path = await expenseRepository.uploadReceipt(
+        expenseId: widget.expense.id,
+        groupId: gid,
+        bytes: bytes,
+        contentType: contentType,
+        ext: ext,
+      );
+      final signed = await expenseRepository.signedReceiptUrl(path);
+      if (!mounted) return;
+      setState(() {
+        _receiptPath = path;
+        _signedReceiptUrl = signed;
+        _uploadingReceipt = false;
+      });
+    } catch (e) {
+      if (mounted) {
+        setState(() => _uploadingReceipt = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text("Couldn't upload receipt: $e")));
+      }
+    }
+  }
+
+  Future<void> _removeReceipt() async {
+    final path = _receiptPath;
+    if (path == null) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text("Remove receipt?"),
+        content: const Text("This deletes the image."),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text("Cancel")),
+          TextButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: const Text("Remove")),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await expenseRepository.removeReceipt(
+          expenseId: widget.expense.id, path: path);
+      if (mounted) {
+        setState(() {
+          _receiptPath = null;
+          _signedReceiptUrl = null;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text("Couldn't remove receipt: $e")));
+      }
     }
   }
 
@@ -253,6 +340,64 @@ class _ExpenseDetailsPageState extends State<ExpenseDetailsPage> {
                   fontWeight: FontWeight.bold,
                 ),
               ),
+          const SizedBox(height: 24),
+
+          // Receipt
+          const TextFont(
+              text: "Receipt", fontSize: 18, fontWeight: FontWeight.bold),
+          const SizedBox(height: 4),
+          if (_signedReceiptUrl != null)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: Image.network(
+                    _signedReceiptUrl!,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => Container(
+                      height: 120,
+                      color:
+                          Theme.of(context).colorScheme.surfaceContainerHighest,
+                      alignment: Alignment.center,
+                      child: const TextFont(
+                          text: "Couldn't load image", fontSize: 14),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 8,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed:
+                          _uploadingReceipt ? null : _pickAndUploadReceipt,
+                      icon: Icon(_outlined
+                          ? Icons.swap_horiz_outlined
+                          : Icons.swap_horiz_rounded),
+                      label: const Text("Replace"),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: _removeReceipt,
+                      icon: Icon(_outlined
+                          ? Icons.delete_outline
+                          : Icons.delete_rounded),
+                      label: const Text("Remove"),
+                    ),
+                  ],
+                ),
+              ],
+            )
+          else
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Button(
+                label: _uploadingReceipt ? "Uploading…" : "Attach receipt",
+                expandedLayout: false,
+                onTap: _pickAndUploadReceipt,
+              ),
+            ),
           const SizedBox(height: 24),
 
           // Comments
