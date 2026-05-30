@@ -103,6 +103,20 @@ class SocialRepository {
     return group;
   }
 
+  Future<void> updateGroup({
+    required String id,
+    String? name,
+    String? emojiIcon,
+    GroupType? type,
+  }) async {
+    final patch = <String, dynamic>{};
+    if (name != null) patch['name'] = name;
+    if (emojiIcon != null) patch['emoji_icon'] = emojiIcon;
+    if (type != null) patch['group_type'] = type.name;
+    if (patch.isEmpty) return;
+    await _db.from('groups').update(patch).eq('id', id);
+  }
+
   Future<List<GroupMember>> listMembers(String groupId) async {
     final rows =
         await _db.from('group_members').select().eq('group_id', groupId);

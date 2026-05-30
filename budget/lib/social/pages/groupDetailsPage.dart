@@ -41,6 +41,7 @@ class _GroupDetailsPageState extends State<GroupDetailsPage> {
   List<Transfer> _transfers = [];
   List<ActivityEvent> _activity = [];
   Map<String, String> _names = {};
+  late String _groupName = widget.group.name;
 
   @override
   void initState() {
@@ -165,6 +166,44 @@ class _GroupDetailsPageState extends State<GroupDetailsPage> {
     }
   }
 
+  Future<void> _renameGroup() async {
+    final controller = TextEditingController(text: _groupName);
+    final result = await openBottomSheet(
+      context,
+      PopupFramework(
+        title: "Rename group",
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextInput(
+                labelText: "Group name",
+                controller: controller,
+                autoFocus: true),
+            const SizedBox(height: 16),
+            Button(
+              label: "Save",
+              expandedLayout: true,
+              onTap: () =>
+                  Navigator.of(context).pop(controller.text.trim()),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (result is! String) return;
+    final newName = result.trim();
+    if (newName.isEmpty || newName == _groupName) return;
+    try {
+      await socialRepository.updateGroup(id: widget.group.id, name: newName);
+      if (mounted) setState(() => _groupName = newName);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text("Couldn't rename: $e")));
+      }
+    }
+  }
+
   Future<void> _settleUp() async {
     final others = _members
         .where((m) => m.isActive && m.userId != _me)
@@ -189,10 +228,15 @@ class _GroupDetailsPageState extends State<GroupDetailsPage> {
   Widget build(BuildContext context) {
     final cur = widget.group.defaultCurrency;
     return PageFramework(
-      title: widget.group.name,
+      title: _groupName,
       backButton: true,
       horizontalPaddingConstrained: true,
       actions: [
+        IconButton(
+          tooltip: "Rename group",
+          onPressed: _loading ? null : _renameGroup,
+          icon: Icon(_outlined ? Icons.edit_outlined : Icons.edit_rounded),
+        ),
         IconButton(
           tooltip: "Settle up",
           onPressed: _loading ? null : _settleUp,
