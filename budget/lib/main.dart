@@ -141,8 +141,39 @@ class App extends StatelessWidget {
       ),
       builder: (context, child) {
         if (kReleaseMode) {
+          // Visible, logged error UI (Phase 7 hardening, docs/10).
+          // Stock Cashew returned a transparent Container which hid release
+          // crashes entirely. We now (a) log the error so it lands wherever
+          // FlutterError is hooked, and (b) show a minimal but visible card
+          // so users know something went wrong rather than seeing blank space.
           ErrorWidget.builder = (FlutterErrorDetails errorDetails) {
-            return Container(color: Colors.transparent);
+            FlutterError.presentError(errorDetails);
+            return Builder(
+              builder: (context) {
+                final cs = Theme.of(context).colorScheme;
+                return Material(
+                  color: cs.errorContainer.withOpacity(0.6),
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.error_outline_rounded,
+                            color: cs.onErrorContainer, size: 18),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            "Something went wrong rendering this view.",
+                            style: TextStyle(
+                                color: cs.onErrorContainer, fontSize: 13),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            );
           };
         }
 
