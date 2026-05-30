@@ -33,7 +33,7 @@ class AddSharedExpensePage extends StatefulWidget {
 }
 
 // The modes exposed in the UI (splitEngine also has adjustment/itemized).
-enum _Mode { equal, exact, percent, shares, adjustment }
+enum _Mode { equal, exact, percent, shares, adjustment, itemized }
 
 extension on _Mode {
   String get label => switch (this) {
@@ -42,6 +42,7 @@ extension on _Mode {
         _Mode.percent => "%",
         _Mode.shares => "Shares",
         _Mode.adjustment => "+/-",
+        _Mode.itemized => "Items",
       };
   SplitMode get splitMode => switch (this) {
         _Mode.equal => SplitMode.equal,
@@ -49,7 +50,19 @@ extension on _Mode {
         _Mode.percent => SplitMode.percent,
         _Mode.shares => SplitMode.shares,
         _Mode.adjustment => SplitMode.adjustment,
+        _Mode.itemized => SplitMode.itemized,
       };
+}
+
+/// One row in itemized mode: description + amount, split equally among the
+/// currently-selected participants. Total expense = sum of line amounts.
+class _LineItem {
+  final TextEditingController desc = TextEditingController();
+  final TextEditingController amount = TextEditingController();
+  void dispose() {
+    desc.dispose();
+    amount.dispose();
+  }
 }
 
 class _AddSharedExpensePageState extends State<AddSharedExpensePage> {
@@ -63,6 +76,9 @@ class _AddSharedExpensePageState extends State<AddSharedExpensePage> {
   late final Map<String, TextEditingController> _value = {
     for (final id in _allIds) id: TextEditingController(),
   };
+  // Itemized mode lines (description + amount). Start with one empty row so
+  // the section isn't blank when the user first switches into itemized.
+  final List<_LineItem> _items = [_LineItem()];
   late String _payer =
       authService.currentUserId ?? (_allIds.isNotEmpty ? _allIds.first : '');
   _Mode _mode = _Mode.equal;
@@ -78,8 +94,15 @@ class _AddSharedExpensePageState extends State<AddSharedExpensePage> {
     for (final c in _value.values) {
       c.dispose();
     }
+    for (final i in _items) {
+      i.dispose();
+    }
     super.dispose();
   }
+
+  /// Sum of all line-item amounts (itemized mode). Bad entries count as 0.
+  double get _itemizedTotal => _items.fold<double>(
+      0, (sum, i) => sum + (double.tryParse(i.amount.text.trim()) ?? 0));
 
   String _label(String id) =>
       id == _me ? "You" : (widget.names[id] ?? id.substring(0, id.length < 6 ? id.length : 6));
@@ -90,6 +113,7 @@ class _AddSharedExpensePageState extends State<AddSharedExpensePage> {
         _Mode.shares => "shares",
         _Mode.adjustment => widget.group.defaultCurrency,
         _Mode.equal => "",
+        _Mode.itemized => "",
       };
 
   /// Compute per-user owed (minor units) for the chosen mode. Throws
@@ -116,16 +140,44 @@ class _AddSharedExpensePageState extends State<AddSharedExpensePage> {
             id: moneyToMinor(double.tryParse(_value[id]!.text.trim()) ?? 0),
         };
         return splitAdjustment(totalMinor, ids, adj);
+      case _Mode.itemized:
+        // Each line item is split equally among the *currently-selected*
+        // participants; combineLineItems sums the per-line maps into final owed.
+        // totalMinor is ignored here — we trust the per-line breakdown.
+        final lines = <Map<String, int>>[];
+        for (final item in _items) {
+          final amt = double.tryParse(item.amount.text.trim()) ?? 0;
+          if (amt <= 0) continue;
+          lines.add(splitEqual(moneyToMinor(amt), ids));
+        }
+        if (lines.isEmpty) {
+          throw SplitException("Add at least one line item with an amount.");
+        }
+        return combineLineItems(lines);
     }
   }
 
   Future<void> _save() async {
     if (_busy) return;
     final desc = _desc.text.trim();
-    final amount = double.tryParse(_amount.text.trim());
-    if (desc.isEmpty || amount == null || amount <= 0) {
-      setState(() => _error = "Enter a description and a valid amount.");
-      return;
+    // In itemized mode the total is the sum of the line items; the manual
+    // Amount field is ignored (and visually hidden below).
+    final double amount;
+    if (_mode == _Mode.itemized) {
+      final t = _itemizedTotal;
+      if (desc.isEmpty || t <= 0) {
+        setState(() => _error =
+            "Enter a description and at least one line item with an amount.");
+        return;
+      }
+      amount = t;
+    } else {
+      final parsed = double.tryParse(_amount.text.trim());
+      if (desc.isEmpty || parsed == null || parsed <= 0) {
+        setState(() => _error = "Enter a description and a valid amount.");
+        return;
+      }
+      amount = parsed;
     }
     if (_selected.isEmpty) {
       setState(() => _error = "Select at least one participant.");
@@ -244,14 +296,16 @@ class _AddSharedExpensePageState extends State<AddSharedExpensePage> {
                 TextInput(
                     labelText: "Description", controller: _desc, autoFocus: true),
                 const SizedBox(height: 12),
-                TextInput(
-                  labelText: "Amount (${widget.group.defaultCurrency})",
-                  controller: _amount,
-                  numbersOnly: true,
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
-                ),
-                const SizedBox(height: 12),
+                if (_mode != _Mode.itemized) ...[
+                  TextInput(
+                    labelText: "Amount (${widget.group.defaultCurrency})",
+                    controller: _amount,
+                    numbersOnly: true,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                  ),
+                  const SizedBox(height: 12),
+                ],
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 18),
                   child: Row(
@@ -295,14 +349,17 @@ class _AddSharedExpensePageState extends State<AddSharedExpensePage> {
                   padding: const EdgeInsets.symmetric(horizontal: 18),
                   child: TextFont(
                     text: _mode == _Mode.equal
-                        ? "Split equally among the selected members, paid by you."
-                        : "Enter each person's ${_unit == '%' ? 'percentage' : _unit} (paid by you).",
+                        ? "Split equally among the selected members."
+                        : _mode == _Mode.itemized
+                            ? "Add line items; each is split equally among the selected members. Total = sum of items."
+                            : "Enter each person's ${_unit == '%' ? 'percentage' : _unit}.",
                     fontSize: 13,
                     maxLines: 2,
                     textColor: Theme.of(context).colorScheme.outline,
                   ),
                 ),
                 const SizedBox(height: 4),
+                if (_mode == _Mode.itemized) ..._buildItemizedSection(),
                 for (final id in _allIds) _participantRow(id),
                 if (_error != null)
                   Padding(
@@ -349,7 +406,7 @@ class _AddSharedExpensePageState extends State<AddSharedExpensePage> {
             }),
           ),
           Expanded(child: TextFont(text: _label(id), fontSize: 15)),
-          if (selected && _mode != _Mode.equal)
+          if (selected && _mode != _Mode.equal && _mode != _Mode.itemized)
             SizedBox(
               width: 96,
               child: TextField(
@@ -367,5 +424,83 @@ class _AddSharedExpensePageState extends State<AddSharedExpensePage> {
         ],
       ),
     );
+  }
+
+  /// Itemized mode: list of line-item rows + Add-item button + live total.
+  /// Returns a flat list of widgets so we can splice it into the page Column.
+  List<Widget> _buildItemizedSection() {
+    final currency = widget.group.defaultCurrency;
+    return [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(18, 8, 18, 4),
+        child: Row(
+          children: [
+            const Expanded(
+              child: TextFont(
+                  text: "Line items", fontSize: 15, fontWeight: FontWeight.bold),
+            ),
+            TextFont(
+              text:
+                  "Total: ${_itemizedTotal.toStringAsFixed(2)} $currency",
+              fontSize: 13,
+              textColor: Theme.of(context).colorScheme.outline,
+            ),
+          ],
+        ),
+      ),
+      for (int i = 0; i < _items.length; i++)
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+          child: Row(
+            children: [
+              Expanded(
+                flex: 3,
+                child: TextField(
+                  controller: _items[i].desc,
+                  decoration: const InputDecoration(
+                      isDense: true, hintText: "Item"),
+                ),
+              ),
+              const SizedBox(width: 8),
+              SizedBox(
+                width: 110,
+                child: TextField(
+                  controller: _items[i].amount,
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
+                  textAlign: TextAlign.end,
+                  // Trigger a rebuild so the running total updates as you type.
+                  onChanged: (_) => setState(() {}),
+                  decoration: InputDecoration(
+                    isDense: true,
+                    hintText: "0",
+                    suffixText: currency,
+                  ),
+                ),
+              ),
+              IconButton(
+                tooltip: "Remove",
+                onPressed: _items.length <= 1
+                    ? null
+                    : () => setState(() {
+                          _items.removeAt(i).dispose();
+                        }),
+                icon: const Icon(Icons.close_rounded),
+              ),
+            ],
+          ),
+        ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: () => setState(() => _items.add(_LineItem())),
+            icon: const Icon(Icons.add_rounded),
+            label: const Text("Add item"),
+          ),
+        ),
+      ),
+    ];
   }
 }
