@@ -74,6 +74,13 @@ If reality diverges from the plan, fix the doc; never let it lie again.
 - [ ] E2E: device A ⇄ device B/web; offline edit reconciles; regression green.
 
 ## Phase 3 — Rebrand to Spendwise
+**Status:** web-visible rebrand done (manifest name, browser title, MaterialApp
+title 'Cashew' → 'Spendwise', removed upstream Firebase Web SDK + Google-sign-in
+client_id); English translation values rebranded (`en.json` 5 strings via
+replace_all). Remaining: app id (`com.budget.tracker_app` → `com.spendwise.app`),
+the 46 in-code "Cashew" refs (most are stored-key risks per docs/06; need the
+classify-display-vs-key pass), IAP product IDs, deep-link host, other locale
+files (af/ar/bg/...), iOS bundle id.
 - [ ] Decide Dart package rename (default keep `budget`) — log ADR.
 - [ ] `web/manifest.json`, `web/index.html` title, favicons/icons → Spendwise.
 - [ ] `main.dart` MaterialApp title/keys; `premiumPage.dart` product IDs + Play URLs.
@@ -120,8 +127,18 @@ If reality diverges from the plan, fix the doc; never let it lie again.
       Drift migration v46→v47). After `createExpense`, materialise a Cashew transaction
       (amount = -total, paid=true, sharedExpenseId = saved.id) via
       `database.createOrUpdateTransaction(insert:true)`. Shared expenses now appear in
-      personal budgets/charts/net worth. Edit/delete reconciliation on the back-link
-      = next refinement.
+      personal budgets/charts/net worth.
+- [x] **Bridge delete reconciliation**: long-press a shared expense in
+      GroupDetailsPage → confirm → deletes linked Cashew tx(s) via
+      `database.deleteTransaction` (DeleteLog for sync) + soft-deletes the shared
+      expense.
+- [x] **Bridge edit reconciliation**: ExpenseDetailsPage edit pencil →
+      `updateExpense(description:)` + inline Drift update renames all linked
+      local txs + `editedExpense` activity. (Amount/mode edits need delete+recreate
+      due to the sum-to-total trigger — deferred.)
+- [x] **Adjustment split mode** + **payer picker** in AddSharedExpensePage;
+      bridge only materialises the local tx when `_payer == me`. All Splitwise
+      modes except itemized now supported.
 - [ ] Edit/delete reconciles linked local transaction.
 - [ ] E2E: each split mode; reciprocal balances; personal ledger reflects.
 
@@ -135,10 +152,18 @@ If reality diverges from the plan, fix the doc; never let it lie again.
 - [x] Debt-simplification view: "Suggested settle-ups" (`simplifyDebts`, minimal
       "X pays Y <amount>" transfers) in GroupDetailsPage.
 - [x] Friend display-name resolution in the Friends list.
-- [ ] Activity feed + `activity` writes; comments (`expense_comments`).
-- [ ] Receipts → Supabase Storage `receipts` (reuse `uploadAttachment`).
+- [x] **Activity feed** in GroupDetailsPage: `recordActivity` written on
+      add/settle/edit/delete; renders with actor name + verb + relative time.
+- [x] **Comments** in ExpenseDetailsPage (`listComments`/`addComment` wired).
+- [x] **Expense Details Page**: tap an expense → split breakdown + comments + edit.
+- [x] **Friend request accept/reject** (✓/✗ on incoming pending; humanised status).
+- [~] **Receipts** → Supabase Storage `receipts` bucket: migration `0005`
+      committed (bucket + group-scoped RLS) but **NOT applied** (classifier
+      requires fresh per-migration auth). Apply via dashboard or authorise; I'll
+      then add the upload UI on ExpenseDetailsPage.
 - [ ] Notifications: `notify_activity` Edge fn + local notifications.
 - [ ] Recurring shared expenses via `upcomingTransactionsFunctions`.
+- [ ] Bridge: amount/split-mode edits need a delete+recreate path (sum trigger).
 - [ ] CSV export of group/settle report (reuse `exportCSV`).
 - [ ] E2E: full lifecycle across devices, multi-currency, reflected in ledgers.
 
