@@ -26,7 +26,7 @@ import 'package:budget/pages/activityPage.dart';
 import 'package:flutter/material.dart' show RangeValues;
 part 'tables.g.dart';
 
-int schemaVersionGlobal = 46;
+int schemaVersionGlobal = 47;
 
 // To update and migrate the database, check the README
 
@@ -334,6 +334,10 @@ class Transactions extends Table {
       text().references(Objectives, #objectivePk).nullable()();
   TextColumn get budgetFksExclude =>
       text().map(const StringListInColumnConverter()).nullable()();
+  // Spendwise bridge: links a local Cashew transaction to a Supabase
+  // shared_expense (the payer's outflow that reflects in personal budgets/
+  // net worth). Null = a normal personal transaction not tied to a group expense.
+  TextColumn get sharedExpenseId => text().nullable()();
 
   @override
   Set<Column> get primaryKey => {transactionPk};
@@ -1166,6 +1170,17 @@ class FinanceDatabase extends _$FinanceDatabase {
             },
           ),
         );
+        // Spendwise bridge: link a local Cashew transaction to the Supabase
+        // shared_expense that created it (so edit/delete of a shared expense can
+        // reconcile the local one). Additive nullable column = lossless upgrade.
+        if (from <= 46) {
+          try {
+            await migrator.addColumn(
+                transactions, transactions.sharedExpenseId);
+          } catch (e) {
+            print("Migration Error: transactions.sharedExpenseId " + e.toString());
+          }
+        }
       },
       beforeOpen: (details) async {
         // This code exists because migration 42to43 may have not run correctly...

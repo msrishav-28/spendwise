@@ -1,9 +1,12 @@
+import 'package:budget/database/tables.dart';
 import 'package:budget/social/models/expense.dart';
 import 'package:budget/social/models/group.dart';
 import 'package:budget/social/models/parse.dart';
 import 'package:budget/social/repository/authService.dart';
 import 'package:budget/social/repository/expenseRepository.dart';
 import 'package:budget/social/repository/splitEngine.dart';
+import 'package:budget/struct/databaseGlobal.dart';
+import 'package:budget/struct/settings.dart';
 import 'package:budget/widgets/button.dart';
 import 'package:budget/widgets/framework/pageFramework.dart';
 import 'package:budget/widgets/textInput.dart';
@@ -146,7 +149,20 @@ class _AddSharedExpensePageState extends State<AddSharedExpensePage> {
           ExpenseSplit(
               expenseId: '', userId: e.key, owedAmount: minorToMoney(e.value)),
       ];
-      await expenseRepository.createExpense(expense: expense, splits: splits);
+      final saved = await expenseRepository.createExpense(
+          expense: expense, splits: splits);
+
+      // --- Personal-ledger bridge (ADR-005, Phase 5 differentiator) ----------
+      // Drop a local Cashew transaction for the payer's actual outflow so the
+      // shared expense reflects in personal budgets/net worth. Tag it with the
+      // shared expense's id so future edit/delete can reconcile.
+      try {
+        await _materializeLocalTransaction(saved);
+      } catch (e) {
+        // Bridge failure must not block the shared expense itself.
+        debugPrint("personal-ledger bridge failed: $e");
+      }
+
       if (mounted) Navigator.of(context).pop(true);
     } catch (e) {
       if (mounted) {
@@ -156,6 +172,31 @@ class _AddSharedExpensePageState extends State<AddSharedExpensePage> {
         });
       }
     }
+  }
+
+  /// Drop a local Cashew transaction for the payer's actual outflow, tagged
+  /// with the shared expense's id (the bridge). Picks the user's first category
+  /// and selected wallet — they can recategorise it later in Cashew.
+  Future<void> _materializeLocalTransaction(SharedExpense saved) async {
+    final cats = await database.getAllCategories();
+    if (cats.isEmpty) return; // nothing to attach the transaction to
+    final categoryPk = cats.first.categoryPk;
+    final walletFk =
+        (appStateSettings["selectedWalletPk"] as String?) ?? "0";
+    final tx = Transaction(
+      transactionPk: "-1", // createOrUpdateTransaction generates the real one
+      name: saved.description,
+      amount: -saved.totalAmount.abs(), // outflow in Cashew = negative
+      note: "Shared in ${widget.group.name}",
+      categoryFk: categoryPk,
+      walletFk: walletFk,
+      dateCreated: saved.expenseDate,
+      income: false,
+      paid: true,
+      skipPaid: false,
+      sharedExpenseId: saved.id,
+    );
+    await database.createOrUpdateTransaction(tx, insert: true);
   }
 
   @override
