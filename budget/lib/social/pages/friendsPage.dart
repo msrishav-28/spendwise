@@ -30,6 +30,29 @@ class _FriendsPageState extends State<FriendsPage> {
 
   void _reload() => setState(() => _future = _loadFriends());
 
+  String _statusText(Friendship f, String me) {
+    switch (f.status) {
+      case FriendStatus.accepted:
+        return "Friend";
+      case FriendStatus.pending:
+        return f.requestedBy == me ? "Request sent" : "Wants to be friends";
+      case FriendStatus.blocked:
+        return "Blocked";
+    }
+  }
+
+  Future<void> _respond(String friendshipId, FriendStatus status) async {
+    try {
+      await socialRepository.respondToFriendRequest(friendshipId, status);
+      _reload();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text("Couldn't respond: $e")));
+      }
+    }
+  }
+
   Future<(List<Friendship>, Map<String, String>)> _loadFriends() async {
     final friends = await socialRepository.listFriendships();
     final me = authService.currentUserId ?? '';
@@ -105,7 +128,34 @@ class _FriendsPageState extends State<FriendsPage> {
                         text: names[f.otherUser(me)] ?? "Friend",
                         fontSize: 16,
                       ),
-                      subtitle: TextFont(text: f.status.name, fontSize: 13),
+                      subtitle: TextFont(
+                        text: _statusText(f, me),
+                        fontSize: 13,
+                      ),
+                      trailing: (f.status == FriendStatus.pending &&
+                              f.requestedBy != me)
+                          ? Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                IconButton(
+                                  tooltip: "Accept",
+                                  icon: Icon(_outlined
+                                      ? Icons.check_outlined
+                                      : Icons.check_rounded),
+                                  onPressed: () => _respond(
+                                      f.id, FriendStatus.accepted),
+                                ),
+                                IconButton(
+                                  tooltip: "Decline",
+                                  icon: Icon(_outlined
+                                      ? Icons.close_outlined
+                                      : Icons.close_rounded),
+                                  onPressed: () => _respond(
+                                      f.id, FriendStatus.blocked),
+                                ),
+                              ],
+                            )
+                          : null,
                     ),
                   const SizedBox(height: 40),
                 ],
