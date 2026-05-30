@@ -87,6 +87,25 @@ class ExpenseRepository {
     return saved;
   }
 
+  /// Partial update on a shared expense (description / expense_date / paid_by).
+  /// Amount/split_type changes need delete+recreate because the sum-to-total
+  /// trigger validates expense_splits — that's a follow-up.
+  Future<void> updateExpense({
+    required String id,
+    String? description,
+    DateTime? expenseDate,
+    String? paidBy,
+  }) async {
+    final patch = <String, dynamic>{};
+    if (description != null) patch['description'] = description;
+    if (expenseDate != null) {
+      patch['expense_date'] = expenseDate.toUtc().toIso8601String();
+    }
+    if (paidBy != null) patch['paid_by'] = paidBy;
+    if (patch.isEmpty) return;
+    await _db.from('shared_expenses').update(patch).eq('id', id);
+  }
+
   /// Soft-delete an expense (cascade removes splits/payers via FK).
   Future<void> deleteExpense(String expenseId) async {
     await _db.from('shared_expenses').update(

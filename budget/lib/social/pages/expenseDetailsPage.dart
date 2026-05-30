@@ -1,12 +1,18 @@
+import 'package:budget/database/tables.dart';
+import 'package:budget/social/models/activity.dart';
 import 'package:budget/social/models/expense.dart';
 import 'package:budget/social/repository/authService.dart';
 import 'package:budget/social/repository/expenseRepository.dart';
 import 'package:budget/social/widgets/socialScaffold.dart';
+import 'package:budget/struct/databaseGlobal.dart';
 import 'package:budget/struct/settings.dart';
 import 'package:budget/widgets/button.dart';
 import 'package:budget/widgets/framework/pageFramework.dart';
+import 'package:budget/widgets/framework/popupFramework.dart';
+import 'package:budget/widgets/openBottomSheet.dart';
 import 'package:budget/widgets/textInput.dart';
 import 'package:budget/widgets/textWidgets.dart';
+import 'package:drift/drift.dart' hide Column;
 import 'package:flutter/material.dart';
 
 /// Tap a shared expense to see the split breakdown + comments thread.
@@ -28,8 +34,11 @@ class _ExpenseDetailsPageState extends State<ExpenseDetailsPage> {
   String? _error;
   List<ExpenseSplit> _splits = [];
   List<ExpenseComment> _comments = [];
+  late String _description = widget.expense.description;
   final _commentInput = TextEditingController();
   bool _posting = false;
+
+  bool get _outlined => appStateSettings["outlinedIcons"] == true;
 
   String? get _me => authService.currentUserId;
 
@@ -92,13 +101,74 @@ class _ExpenseDetailsPageState extends State<ExpenseDetailsPage> {
     }
   }
 
+  Future<void> _editDescription() async {
+    final controller = TextEditingController(text: _description);
+    final result = await openBottomSheet(
+      context,
+      PopupFramework(
+        title: "Edit description",
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextInput(
+                labelText: "Description",
+                controller: controller,
+                autoFocus: true),
+            const SizedBox(height: 16),
+            Button(
+              label: "Save",
+              expandedLayout: true,
+              onTap: () =>
+                  Navigator.of(context).pop(controller.text.trim()),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (result is! String) return;
+    final newDesc = result.trim();
+    if (newDesc.isEmpty || newDesc == _description) return;
+    try {
+      await expenseRepository.updateExpense(
+          id: widget.expense.id, description: newDesc);
+      // Bridge: rename linked local Cashew transactions (one inline Drift update).
+      await (database.update(database.transactions)
+            ..where((t) => t.sharedExpenseId.equals(widget.expense.id)))
+          .write(TransactionsCompanion(name: Value(newDesc)));
+      // Activity record (group-scoped — skip for 1:1 expenses).
+      final gid = widget.expense.groupId;
+      if (gid != null) {
+        try {
+          await expenseRepository.recordActivity(
+            groupId: gid,
+            verb: ActivityVerb.editedExpense,
+            objectId: widget.expense.id,
+            summary: newDesc,
+          );
+        } catch (_) {}
+      }
+      if (mounted) setState(() => _description = newDesc);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text("Couldn't update: $e")));
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final x = widget.expense;
     return PageFramework(
-      title: x.description,
+      title: _description,
       backButton: true,
       horizontalPaddingConstrained: true,
+      actions: [
+        IconButton(
+          tooltip: "Edit",
+          onPressed: _editDescription,
+          icon: Icon(_outlined ? Icons.edit_outlined : Icons.edit_rounded),
+        ),
+      ],
       slivers: [
         SliverToBoxAdapter(
           child: _loading
