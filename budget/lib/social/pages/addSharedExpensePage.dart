@@ -260,7 +260,13 @@ class _AddSharedExpensePageState extends State<AddSharedExpensePage> {
   /// and selected wallet — they can recategorise it later in Cashew.
   Future<void> _materializeLocalTransaction(SharedExpense saved) async {
     final cats = await database.getAllCategories();
-    if (cats.isEmpty) return; // nothing to attach the transaction to
+    if (cats.isEmpty) {
+      // Cashew seeds default categories at first boot, so this is effectively
+      // unreachable. If it ever happens, fail loudly (the caller logs it) rather
+      // than silently skipping the bridge and leaving the ledger out of sync.
+      throw StateError(
+          'No local category to attach the shared-expense transaction to.');
+    }
     final categoryPk = cats.first.categoryPk;
     final walletFk =
         (appStateSettings["selectedWalletPk"] as String?) ?? "0";

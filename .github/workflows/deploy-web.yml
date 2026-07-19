@@ -17,9 +17,10 @@ on:
     branches: [main]
   workflow_dispatch:
 
-# Pin the Flutter version once the green baseline is established (Phase 0).
+# Pinned to the version the green baseline was established on (Phase 0), so CI is
+# reproducible instead of tracking a moving "stable" channel.
 env:
-  FLUTTER_VERSION: "stable"
+  FLUTTER_VERSION: "3.44.6"
 
 jobs:
   build-and-deploy:
@@ -32,7 +33,8 @@ jobs:
 
       - uses: subosito/flutter-action@v2
         with:
-          channel: ${{ env.FLUTTER_VERSION }}
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
           cache: true
 
       - name: Pub get
@@ -42,10 +44,13 @@ jobs:
         run: dart run build_runner build --delete-conflicting-outputs
 
       - name: Analyze
-        run: flutter analyze || true   # TODO: drop "|| true" once baseline is clean (Phase 0)
+        # Real gate on errors (0 today). Pre-existing Cashew/3rd-party lint noise
+        # (~141 warnings, ~5670 infos) is not fatal — but a NEW compile-level error
+        # will fail CI instead of being silently swallowed by the old "|| true".
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
 
       - name: Test
-        run: flutter test || true      # TODO: drop "|| true" once tests exist (Phase 5+)
+        run: flutter test
 
       - name: Build web (PWA)
         # Note: --web-renderer was removed in newer Flutter (3.38+); renderer is

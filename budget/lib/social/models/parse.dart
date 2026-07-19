@@ -11,9 +11,12 @@ String asString(dynamic v) => v?.toString() ?? '';
 
 String? asStringOrNull(dynamic v) => v?.toString();
 
+// Tolerant on purpose: a single malformed row must not throw and blank a whole
+// list/screen. Non-numeric text falls back to 0 (numeric(14,2) in Postgres makes
+// that practically unreachable, but the client stays defensive).
 double asMoney(dynamic v) => v == null
     ? 0
-    : (v is num ? v.toDouble() : double.parse(v.toString()));
+    : (v is num ? v.toDouble() : (double.tryParse(v.toString()) ?? 0));
 
 double? asMoneyOrNull(dynamic v) => v == null
     ? null
@@ -24,9 +27,10 @@ num? asNumOrNull(dynamic v) =>
 
 bool asBool(dynamic v) => v == true || v == 'true' || v == 1;
 
-/// Parse an ISO-8601 timestamp; returns null when absent.
+/// Parse an ISO-8601 timestamp; returns null when absent or unparseable
+/// (tolerant — a malformed timestamp must not throw during a row parse).
 DateTime? asDateOrNull(dynamic v) =>
-    (v == null || v.toString().isEmpty) ? null : DateTime.parse(v.toString());
+    (v == null || v.toString().isEmpty) ? null : DateTime.tryParse(v.toString());
 
 /// Parse an ISO-8601 timestamp, defaulting to epoch when absent.
 DateTime asDate(dynamic v) =>

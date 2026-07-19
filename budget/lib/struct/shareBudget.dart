@@ -656,9 +656,8 @@ Future<bool> syncPendingQueueOnServer() async {
       return false;
     }
     try {
-      print("CURRENT:");
-      print(currentSendTransactionsToServerQueue[key]);
-
+      // (Removed debug prints that dumped queued transaction-sync payloads
+      // — financial/personal data — to release logs.)
       Budget budget;
       try {
         budget = await database.getBudgetInstance(

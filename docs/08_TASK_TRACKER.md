@@ -224,6 +224,31 @@ Remaining, roughly in priority:
    change-triggered/periodic personal sync; deep-link invites + Edge functions.
 
 ### Change log
+- `2026-07-19` — **RC-hardening pass (validated in a clean container: Flutter 3.44.6
+  / Dart 3.12.2).** First genuine toolchain run of the whole tree here:
+  `flutter pub get` OK, `dart run build_runner build` OK (committed `*.g.dart`
+  current, no diff), **`flutter analyze` = 0 errors** (141 warnings / 5670 infos —
+  pre-existing Cashew/3rd-party lint noise), **`flutter test` = 50/50 pass**,
+  **`flutter build web --release` GREEN**. Fixes: guarded `Firebase.initializeApp`
+  boot (try/catch — was an unguarded hard-await inside a swallowing zone → could
+  blank-boot); disposed a leaked `TextEditingController` in `expenseDetailsPage`;
+  made `parse.dart` `asMoney`/`asDateOrNull` tolerant (no throw on a malformed row);
+  bridge no-op on zero categories now fails loudly. Security: removed two PII
+  release-log prints (`sharedBudgetSettings.dart` email, `shareBudget.dart`
+  sync-queue payload) + the now-unused `firebase_auth` import. Rebrand (display-safe
+  only, per user): Android label + iOS display name/usage strings + `no/sv`
+  `order-confirmation` + export filename prefixes + pubspec description → Spendwise.
+  Tests added: `test/social/parse_test.dart`, `models_test.dart`,
+  `supabase_config_test.dart`; replaced the misleading `widget_test.dart`. CI:
+  pinned `FLUTTER_VERSION=3.44.6`; `analyze`/`test` de-masked (`|| true` → real
+  gates; analyze fails on errors only). **Still blocked (external, not run here):**
+  live RLS/leakage + migration-apply + multi-device sync + runtime-UI walkthrough
+  (no live backend/devices in-container), and the store/domain-coupled rebrand
+  identifiers (applicationId, iOS bundle, deep-link host, IAP IDs). **Follow-ups:**
+  (1) full Firebase/Firestore/recaptcha removal — user no longer uses it; deferred
+  because it needs a running-app boot check this container can't do; (2) bump
+  `win32` off 5.0.6 (uses removed `UnmodifiableUint8ListView`, blocks compiling
+  app-widget tests on Dart 3.12; Windows-only, so web/mobile builds are unaffected).
 - `2026-05-28` — Suite created; baseline committed; fabricated docs removed.
 - `2026-05-28` — Plan approved (Flutter web PWA + mobile; Supabase cloud source of
   truth + Drift cache; full Firebase removal; Vercel). Docs realigned. Phase 0
