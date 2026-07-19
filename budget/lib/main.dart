@@ -44,9 +44,22 @@ bool allowDangerousDebugFlags = kDebugMode;
 void main() async {
   captureLogs(() async {
     WidgetsFlutterBinding.ensureInitialized();
-    await Firebase.initializeApp(
-      options: DefaultFirebaseOptions.currentPlatform,
-    );
+    // Firebase is legacy (Google sign-in / Drive backup / Firestore shared-budgets
+    // are all disabled — see googleIntegrationEnabled). A fork's google-services /
+    // firebase_options may point at the upstream project, and a bad/duplicate init
+    // can throw. main() runs inside captureLogs' zone whose error handler is a
+    // no-op, so an unguarded throw here would silently abort boot before runApp()
+    // and render a blank screen. Guard it exactly like initializeSupabase: log and
+    // continue — nothing on the critical personal-finance path needs Firebase.
+    try {
+      await Firebase.initializeApp(
+        options: DefaultFirebaseOptions.currentPlatform,
+      );
+    } catch (e) {
+      if (kDebugMode) {
+        debugPrint('Firebase.initializeApp failed; continuing without it: $e');
+      }
+    }
     // Spendwise cloud/social backend. No-op (and never throws) until the
     // SUPABASE_URL / SUPABASE_ANON_KEY --dart-defines are provided, so personal
     // finance keeps working fully offline on local Drift.

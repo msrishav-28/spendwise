@@ -190,28 +190,34 @@ class _ExpenseDetailsPageState extends State<ExpenseDetailsPage> {
 
   Future<void> _editDescription() async {
     final controller = TextEditingController(text: _description);
-    final result = await openBottomSheet(
-      context,
-      PopupFramework(
-        title: "Edit description",
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextInput(
-                labelText: "Description",
-                controller: controller,
-                autoFocus: true),
-            const SizedBox(height: 16),
-            Button(
-              label: "Save",
-              expandedLayout: true,
-              onTap: () =>
-                  Navigator.of(context).pop(controller.text.trim()),
-            ),
-          ],
+    final Object? result;
+    try {
+      result = await openBottomSheet(
+        context,
+        PopupFramework(
+          title: "Edit description",
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextInput(
+                  labelText: "Description",
+                  controller: controller,
+                  autoFocus: true),
+              const SizedBox(height: 16),
+              Button(
+                label: "Save",
+                expandedLayout: true,
+                onTap: () =>
+                    Navigator.of(context).pop(controller.text.trim()),
+              ),
+            ],
+          ),
         ),
-      ),
-    );
+      );
+    } finally {
+      // The sheet is closed by now; free the controller on every exit path.
+      controller.dispose();
+    }
     if (result is! String) return;
     final newDesc = result.trim();
     if (newDesc.isEmpty || newDesc == _description) return;
