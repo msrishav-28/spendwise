@@ -1,0 +1,18 @@
+{
+  "name": "spendwise-e2e",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Playwright E2E smoke tests for Spendwise web (Task 4.4)",
+  "scripts": {
+    "test": "playwright test",
+    "test:chromium": "playwright test --project=chromium",
+    "test:firefox": "playwright test --project=firefox",
+    "test:webkit": "playwright test --project=webkit",
+    "install:browsers": "playwright install --with-deps chromium firefox webkit"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.53.0",
+    "http-server": "^14.1.1",
+    "typescript": "^5.8.3"
+  }
+}
