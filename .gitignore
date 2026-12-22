@@ -1,0 +1,81 @@
+# Editor / IDE
+/.vscode/
+.idea/
+*.iml
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Flutter / Dart build artifacts (the Flutter project lives in budget/)
+budget/.dart_tool/
+budget/.flutter-plugins
+budget/.flutter-plugins-dependencies
+budget/build/
+budget/.packages
+budget/.pub-cache/
+budget/.pub/
+**/build/
+**/.dart_tool/
+
+# Android
+budget/android/.gradle/
+budget/android/local.properties
+budget/android/key.properties
+budget/android/app/key.jks
+budget/android/app/*.keystore
+
+# Secrets / credentials (NEVER commit real backend keys)
+budget/lib/env.dart
+budget/.env
+.env
+.env.*
+budget/lib/supabase_config.dart
+
+# Symbolication
+app.*.symbols
+*.log
+
+# Graphify knowledge graph (local AST index; regenerate with graphify update .)
+graphify-out/
+
+# Keep internal plans, rules, findings, and archives strictly local
+/*.md
+!README.md
+docs/*.md
+!docs/USER_GUIDE.md
+!docs/DEVELOPERS.md
+!docs/ARCHITECTURE.md
+docs/archive/
+
+# Local AI CLI / Graphify / E2E / Python / temp artifacts (kept strictly local)
+.gitattributes
+.claude/
+.codex/
+.kiro/
+.opencode/
+.cursor/
+.windsurf/
+.agents/
+.devin/
+.qoder/
+**/__pycache__/
+*.pyc
+syncdb.sqlite*
+*.db-wal
+*.db-shm
+*.tmp
+*.bak
+
+# Playwright E2E local installs & reports
+e2e/node_modules/
+e2e/test-results/
+e2e/playwright-report/
+e2e/.playwright-cache/
+
+# Local promotional assets (kept local only)
+promotional/
+
+# Android native/release build outputs
+budget/android/.cxx/
+budget/android/app/release/

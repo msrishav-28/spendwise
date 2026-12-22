@@ -1,0 +1,73 @@
+# Spendwise — build the Flutter web PWA and deploy it to Cloudflare Pages.
+#
+# Requires these GitHub repo secrets:
+#   SUPABASE_URL, SUPABASE_ANON_KEY   (anon key is public-by-design; RLS protects data)
+#   CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_PAGES_PROJECT
+#
+# Rationale: Cloudflare Pages' hosted build image has no Flutter SDK, so GitHub
+# Actions compiles the PWA and uploads the prebuilt static output (budget/build/web),
+# which includes budget/web/_redirects and budget/web/_headers automatically.
+
+name: deploy-web
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+# Pinned to the verified local SDK version (Phase 0), so CI is
+# reproducible instead of tracking a moving "stable" channel.
+env:
+  FLUTTER_VERSION: "3.44.0"
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: budget
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Pub get
+        run: flutter pub get
+
+      - name: Codegen (Drift)
+        run: dart run build_runner build --delete-conflicting-outputs
+
+      - name: Analyze (full repo baseline errors)
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
+      - name: Analyze (strict social, telemetry, DB integrity, main & test warnings gate)
+        run: flutter analyze --no-fatal-infos --fatal-warnings lib/main.dart lib/social test lib/struct/app_config.dart lib/struct/telemetry.dart lib/struct/logging.dart lib/database/integrity lib/database/platform lib/database/generatePreviewData.dart lib/struct/settings.dart lib/widgets/webPersistenceBanner.dart
+
+      - name: Test
+        run: flutter test
+
+      - name: Build web (PWA)
+        # Note: --web-renderer was removed in newer Flutter (3.38+); renderer is
+        # now auto-selected at runtime. Do not re-add it.
+        run: >
+          flutter build web --release
+          --no-tree-shake-icons
+          --dart-define=SUPABASE_URL=${{ secrets.SUPABASE_URL }}
+          --dart-define=SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY }}
+
+      - name: Verify Cloudflare Pages config in build output
+        run: test -f build/web/_redirects && test -f build/web/_headers
+
+      - name: Deploy to Cloudflare Pages (prebuilt static output)
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: budget
+          command: pages deploy build/web --project-name=${{ secrets.CLOUDFLARE_PAGES_PROJECT }} --branch=${{ github.ref_name }}
